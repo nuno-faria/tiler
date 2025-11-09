@@ -14,8 +14,9 @@ An image can be built out of circles, lines, waves, cross stitches, legos, minec
 
 - Clone the repo: `git clone https://github.com/nuno-faria/tiler.git`;
 - Install Python 3;
-- Install pip (optional, to install the dependencies);
-- Install dependencies: `pip install -r requirements.txt`
+- Install pip;
+- On Windows run `install.bat`;
+- On Mac and Linux run: `pip install -r requirements.txt`;
 
 ## Usage
 
