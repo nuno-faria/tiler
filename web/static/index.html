@@ -367,6 +367,18 @@
             color: #1565c0;
         }
 
+        .info-box.error {
+            background: #ffebee;
+            border-left-color: #f44336;
+            color: #c62828;
+        }
+
+        .info-box.success {
+            background: #e8f5e9;
+            border-left-color: #4caf50;
+            color: #2e7d32;
+        }
+
         .step-indicator {
             display: flex;
             justify-content: space-between;
@@ -498,7 +510,7 @@
             </div>
 
             <div class="tab-content active" id="tab-select">
-                <div class="info-box">
+                <div class="info-box" id="tilesSelectInfo">
                     💡 选择一个内置的瓦片集合，或使用您自己上传/生成的瓦片。
                 </div>
                 <button class="btn btn-secondary" id="refreshTilesBtn" style="width: auto; margin-bottom: 15px;">
@@ -671,6 +683,8 @@
             selectedTile: null
         };
 
+        let currentPollInterval = null;
+
         function updateSteps() {
             const steps = ['step1', 'step2', 'step3', 'step4'];
             let currentStep = 1;
@@ -695,18 +709,14 @@
             if (canRun) {
                 runBtn.disabled = false;
                 statusInfo.innerHTML = '✅ 所有准备工作已完成，可以开始处理！';
-                statusInfo.style.background = '#d4edda';
-                statusInfo.style.borderLeftColor = '#28a745';
-                statusInfo.style.color = '#155724';
+                statusInfo.className = 'info-box success';
             } else {
                 runBtn.disabled = true;
                 let missing = [];
                 if (!state.imageJobId) missing.push('源图片');
                 if (!state.tilesJobId) missing.push('瓦片');
                 statusInfo.innerHTML = `⚠️ 请先上传: ${missing.join(' 和 ')}`;
-                statusInfo.style.background = '#fff3cd';
-                statusInfo.style.borderLeftColor = '#ffc107';
-                statusInfo.style.color = '#856404';
+                statusInfo.className = 'info-box';
             }
         }
 
@@ -743,12 +753,23 @@
             const formData = new FormData();
             formData.append('file', file);
 
-            const response = await fetch(`${API_BASE}/api/upload/image`, {
-                method: 'POST',
-                body: formData
-            });
+            try {
+                const response = await fetch(`${API_BASE}/api/upload/image`, {
+                    method: 'POST',
+                    body: formData
+                });
 
-            return response.json();
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`上传失败: ${response.status} - ${errorText}`);
+                }
+
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('上传图片错误:', error);
+                throw error;
+            }
         }
 
         async function uploadTilesFiles(files) {
@@ -757,23 +778,40 @@
                 formData.append('files', file);
             }
 
-            const response = await fetch(`${API_BASE}/api/upload/tiles`, {
-                method: 'POST',
-                body: formData
-            });
+            try {
+                const response = await fetch(`${API_BASE}/api/upload/tiles`, {
+                    method: 'POST',
+                    body: formData
+                });
 
-            return response.json();
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`上传失败: ${response.status} - ${errorText}`);
+                }
+
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('上传瓦片错误:', error);
+                throw error;
+            }
         }
 
         async function loadTilesList() {
             const tilesList = document.getElementById('tilesList');
+            const tilesSelectInfo = document.getElementById('tilesSelectInfo');
             tilesList.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #999;">加载中...</p>';
 
             try {
                 const response = await fetch(`${API_BASE}/api/tiles/list`);
+                
+                if (!response.ok) {
+                    throw new Error(`获取瓦片列表失败: ${response.status}`);
+                }
+                
                 const data = await response.json();
 
-                if (data.tiles.length === 0) {
+                if (!data.tiles || data.tiles.length === 0) {
                     tilesList.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #999;">暂无可用瓦片，请上传或生成瓦片</p>';
                     return;
                 }
@@ -793,6 +831,10 @@
                         item.classList.add('selected');
                         state.selectedTile = item.dataset.name;
                         state.tilesJobId = item.dataset.name;
+                        
+                        tilesSelectInfo.innerHTML = `✅ 已选择瓦片: ${item.dataset.name} (${item.querySelector('.tile-count').textContent})`;
+                        tilesSelectInfo.className = 'info-box success';
+                        
                         updateSteps();
                     });
                 });
@@ -801,9 +843,74 @@
             }
         }
 
+        async function pollJobStatus(jobId, onUpdate, onComplete, onError) {
+            if (!jobId || jobId === 'undefined') {
+                console.error('无效的 jobId:', jobId);
+                if (onError) onError('无效的任务ID');
+                return;
+            }
+
+            if (currentPollInterval) {
+                clearInterval(currentPollInterval);
+                currentPollInterval = null;
+            }
+
+            const pollFn = async () => {
+                try {
+                    const statusResponse = await fetch(`${API_BASE}/api/status/${jobId}`);
+                    let statusData;
+                    
+                    if (statusResponse.status === 404) {
+                        statusData = {
+                            status: 'not_found',
+                            progress: 0,
+                            message: '任务不存在或已过期'
+                        };
+                    } else if (!statusResponse.ok) {
+                        throw new Error(`状态查询失败: ${statusResponse.status}`);
+                    } else {
+                        statusData = await statusResponse.json();
+                    }
+
+                    if (onUpdate) {
+                        onUpdate(statusData);
+                    }
+
+                    if (statusData.status === 'completed') {
+                        if (currentPollInterval) {
+                            clearInterval(currentPollInterval);
+                            currentPollInterval = null;
+                        }
+                        if (onComplete) {
+                            onComplete(statusData);
+                        }
+                    } else if (statusData.status === 'failed' || statusData.status === 'not_found') {
+                        if (currentPollInterval) {
+                            clearInterval(currentPollInterval);
+                            currentPollInterval = null;
+                        }
+                        if (onError) {
+                            onError(statusData.message || '任务失败');
+                        }
+                    }
+                } catch (error) {
+                    console.error('轮询状态错误:', error);
+                    if (onError) {
+                        onError(error.message);
+                    }
+                }
+            };
+
+            await pollFn();
+            currentPollInterval = setInterval(pollFn, 2000);
+        }
+
         async function generateTiles() {
             const jobId = state.tileGenImageJobId;
-            if (!jobId) return;
+            if (!jobId) {
+                alert('请先上传基础瓦片图片');
+                return;
+            }
 
             const depth = parseInt(document.getElementById('genDepth').value);
             const rotations = document.getElementById('genRotations').value;
@@ -813,52 +920,69 @@
             formData.append('depth', depth);
             formData.append('rotations', rotations);
 
-            const response = await fetch(`${API_BASE}/api/gen-tiles`, {
-                method: 'POST',
-                body: formData
-            });
+            try {
+                const response = await fetch(`${API_BASE}/api/gen-tiles`, {
+                    method: 'POST',
+                    body: formData
+                });
 
-            const data = await response.json();
-            const genJobId = data.job_id;
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`请求失败: ${response.status} - ${errorText}`);
+                }
 
-            const progressContainer = document.getElementById('genProgressContainer');
-            const progressFill = document.getElementById('genProgressFill');
-            const progressText = document.getElementById('genProgressText');
+                const data = await response.json();
+                const genJobId = data.job_id;
 
-            progressContainer.classList.add('show');
-            document.getElementById('generateTilesBtn').disabled = true;
+                if (!genJobId || genJobId === 'undefined') {
+                    throw new Error('服务器返回了无效的任务ID');
+                }
 
-            const pollInterval = setInterval(async () => {
-                try {
-                    const statusResponse = await fetch(`${API_BASE}/api/status/${genJobId}`);
-                    const statusData = await statusResponse.json();
+                const progressContainer = document.getElementById('genProgressContainer');
+                const progressFill = document.getElementById('genProgressFill');
+                const progressText = document.getElementById('genProgressText');
 
-                    progressFill.style.width = `${statusData.progress}%`;
-                    progressFill.textContent = `${statusData.progress}%`;
-                    progressText.textContent = statusData.message;
+                progressContainer.classList.add('show');
+                document.getElementById('generateTilesBtn').disabled = true;
 
-                    if (statusData.status === 'completed') {
-                        clearInterval(pollInterval);
+                pollJobStatus(
+                    genJobId,
+                    (statusData) => {
+                        progressFill.style.width = `${statusData.progress}%`;
+                        progressFill.textContent = `${statusData.progress}%`;
+                        progressText.textContent = statusData.message;
+                    },
+                    (statusData) => {
                         progressText.innerHTML = `<span class="status-badge status-completed">✅ 完成!</span> ${statusData.message}`;
                         state.tilesJobId = genJobId;
                         updateSteps();
+                        
                         setTimeout(() => {
                             document.querySelector('[data-tab="select"]').click();
                             loadTilesList();
-                        }, 1000);
-                    } else if (statusData.status === 'failed') {
-                        clearInterval(pollInterval);
-                        progressText.innerHTML = `<span class="status-badge status-failed">❌ 失败</span> ${statusData.message}`;
+                        }, 1500);
+                    },
+                    (errorMsg) => {
+                        progressText.innerHTML = `<span class="status-badge status-failed">❌ 失败</span> ${errorMsg}`;
                         document.getElementById('generateTilesBtn').disabled = false;
                     }
-                } catch (error) {
-                    clearInterval(pollInterval);
-                    progressText.innerHTML = `<span class="status-badge status-failed">❌ 错误</span> ${error.message}`;
-                }
-            }, 1000);
+                );
+            } catch (error) {
+                console.error('生成瓦片错误:', error);
+                alert('生成瓦片失败: ' + error.message);
+            }
         }
 
         async function runTiler() {
+            if (!state.imageJobId) {
+                alert('请先上传源图片');
+                return;
+            }
+            if (!state.tilesJobId) {
+                alert('请先选择或上传瓦片');
+                return;
+            }
+
             const formData = new FormData();
             formData.append('image_job_id', state.imageJobId);
             formData.append('tiles_job_id', state.tilesJobId);
@@ -870,52 +994,66 @@
             formData.append('overlap_tiles', document.getElementById('overlapTiles').checked);
             formData.append('pool_size', document.getElementById('poolSize').value);
 
-            const response = await fetch(`${API_BASE}/api/tiler/run`, {
-                method: 'POST',
-                body: formData
-            });
+            try {
+                const response = await fetch(`${API_BASE}/api/tiler/run`, {
+                    method: 'POST',
+                    body: formData
+                });
 
-            const data = await response.json();
-            const jobId = data.job_id;
+                if (!response.ok) {
+                    let errorMsg = `请求失败: ${response.status}`;
+                    try {
+                        const errorData = await response.json();
+                        errorMsg = errorData.detail || errorData.error || errorMsg;
+                    } catch (e) {
+                        // Ignore
+                    }
+                    throw new Error(errorMsg);
+                }
 
-            const progressContainer = document.getElementById('runProgressContainer');
-            const progressFill = document.getElementById('runProgressFill');
-            const progressText = document.getElementById('runProgressText');
-            const resultContainer = document.getElementById('resultContainer');
-            const runBtn = document.getElementById('runTilerBtn');
+                const data = await response.json();
+                const jobId = data.job_id;
 
-            progressContainer.classList.add('show');
-            resultContainer.classList.remove('show');
-            runBtn.disabled = true;
+                if (!jobId || jobId === 'undefined') {
+                    throw new Error('服务器返回了无效的任务ID');
+                }
 
-            const pollInterval = setInterval(async () => {
-                try {
-                    const statusResponse = await fetch(`${API_BASE}/api/status/${jobId}`);
-                    const statusData = await statusResponse.json();
+                console.log('任务已创建:', jobId);
 
-                    progressFill.style.width = `${statusData.progress}%`;
-                    progressFill.textContent = `${statusData.progress}%`;
-                    progressText.textContent = statusData.message;
+                const progressContainer = document.getElementById('runProgressContainer');
+                const progressFill = document.getElementById('runProgressFill');
+                const progressText = document.getElementById('runProgressText');
+                const resultContainer = document.getElementById('resultContainer');
+                const runBtn = document.getElementById('runTilerBtn');
 
-                    if (statusData.status === 'completed') {
-                        clearInterval(pollInterval);
+                progressContainer.classList.add('show');
+                resultContainer.classList.remove('show');
+                runBtn.disabled = true;
+
+                pollJobStatus(
+                    jobId,
+                    (statusData) => {
+                        progressFill.style.width = `${statusData.progress}%`;
+                        progressFill.textContent = `${statusData.progress}%`;
+                        progressText.textContent = statusData.message;
+                    },
+                    (statusData) => {
                         progressText.innerHTML = `<span class="status-badge status-completed">✅ 完成!</span> ${statusData.message}`;
                         
                         const resultImg = document.getElementById('resultImg');
                         resultImg.src = `${API_BASE}/api/output/${jobId}?t=${Date.now()}`;
                         resultContainer.classList.add('show');
                         runBtn.disabled = false;
-                    } else if (statusData.status === 'failed') {
-                        clearInterval(pollInterval);
-                        progressText.innerHTML = `<span class="status-badge status-failed">❌ 失败</span> ${statusData.message}`;
+                    },
+                    (errorMsg) => {
+                        progressText.innerHTML = `<span class="status-badge status-failed">❌ 失败</span> ${errorMsg}`;
                         runBtn.disabled = false;
                     }
-                } catch (error) {
-                    clearInterval(pollInterval);
-                    progressText.innerHTML = `<span class="status-badge status-failed">❌ 错误</span> ${error.message}`;
-                    runBtn.disabled = false;
-                }
-            }, 2000);
+                );
+            } catch (error) {
+                console.error('运行错误:', error);
+                alert('处理失败: ' + error.message);
+            }
         }
 
         function setupTabs() {
@@ -936,6 +1074,8 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            console.log('Tiler Web 界面已加载');
+            
             setupTabs();
             loadTilesList();
             updateSteps();
@@ -945,20 +1085,32 @@
                 'imageInput',
                 async (files) => {
                     const file = files[0];
-                    if (!file.type.startsWith('image/')) return;
+                    if (!file.type.startsWith('image/')) {
+                        alert('请选择图片文件');
+                        return;
+                    }
 
-                    const result = await uploadImage(file);
-                    state.imageJobId = result.job_id;
+                    try {
+                        const result = await uploadImage(file);
+                        if (result.success && result.job_id) {
+                            state.imageJobId = result.job_id;
+                            console.log('图片已上传，job_id:', state.imageJobId);
 
-                    const reader = new FileReader();
-                    reader.onload = (e) => {
-                        document.getElementById('previewImg').src = e.target.result;
-                        document.getElementById('imageFilename').textContent = file.name;
-                        document.getElementById('imagePreview').classList.add('show');
-                    };
-                    reader.readAsDataURL(file);
+                            const reader = new FileReader();
+                            reader.onload = (e) => {
+                                document.getElementById('previewImg').src = e.target.result;
+                                document.getElementById('imageFilename').textContent = file.name;
+                                document.getElementById('imagePreview').classList.add('show');
+                            };
+                            reader.readAsDataURL(file);
 
-                    updateSteps();
+                            updateSteps();
+                        } else {
+                            throw new Error(result.error || '上传失败');
+                        }
+                    } catch (error) {
+                        alert('上传图片失败: ' + error.message);
+                    }
                 }
             );
 
@@ -967,18 +1119,30 @@
                 'tileGenInput',
                 async (files) => {
                     const file = files[0];
-                    if (!file.type.startsWith('image/')) return;
+                    if (!file.type.startsWith('image/')) {
+                        alert('请选择图片文件');
+                        return;
+                    }
 
-                    const result = await uploadImage(file);
-                    state.tileGenImageJobId = result.job_id;
+                    try {
+                        const result = await uploadImage(file);
+                        if (result.success && result.job_id) {
+                            state.tileGenImageJobId = result.job_id;
+                            console.log('瓦片基础图片已上传，job_id:', state.tileGenImageJobId);
 
-                    const reader = new FileReader();
-                    reader.onload = (e) => {
-                        document.getElementById('tileGenPreviewImg').src = e.target.result;
-                        document.getElementById('tileGenPreview').classList.add('show');
-                        document.getElementById('generateTilesBtn').disabled = false;
-                    };
-                    reader.readAsDataURL(file);
+                            const reader = new FileReader();
+                            reader.onload = (e) => {
+                                document.getElementById('tileGenPreviewImg').src = e.target.result;
+                                document.getElementById('tileGenPreview').classList.add('show');
+                                document.getElementById('generateTilesBtn').disabled = false;
+                            };
+                            reader.readAsDataURL(file);
+                        } else {
+                            throw new Error(result.error || '上传失败');
+                        }
+                    } catch (error) {
+                        alert('上传图片失败: ' + error.message);
+                    }
                 }
             );
 
@@ -999,19 +1163,31 @@
             document.getElementById('generateTilesBtn').addEventListener('click', generateTiles);
 
             document.getElementById('uploadTilesBtn').addEventListener('click', async () => {
-                if (state.uploadedTilesFiles.length === 0) return;
+                if (state.uploadedTilesFiles.length === 0) {
+                    alert('请先选择瓦片图片');
+                    return;
+                }
 
-                const result = await uploadTilesFiles(state.uploadedTilesFiles);
-                state.tilesJobId = result.job_id;
-                
-                document.getElementById('uploadTilesBtn').innerHTML = '✅ 上传成功';
-                document.getElementById('uploadTilesBtn').disabled = true;
+                try {
+                    const result = await uploadTilesFiles(state.uploadedTilesFiles);
+                    if (result.success && result.job_id) {
+                        state.tilesJobId = result.job_id;
+                        console.log('瓦片已上传，job_id:', state.tilesJobId);
+                        
+                        document.getElementById('uploadTilesBtn').innerHTML = '✅ 上传成功';
+                        document.getElementById('uploadTilesBtn').disabled = true;
 
-                updateSteps();
-                setTimeout(() => {
-                    document.querySelector('[data-tab="select"]').click();
-                    loadTilesList();
-                }, 1000);
+                        updateSteps();
+                        setTimeout(() => {
+                            document.querySelector('[data-tab="select"]').click();
+                            loadTilesList();
+                        }, 1000);
+                    } else {
+                        throw new Error(result.error || '上传失败');
+                    }
+                } catch (error) {
+                    alert('上传瓦片失败: ' + error.message);
+                }
             });
 
             document.getElementById('refreshTilesBtn').addEventListener('click', loadTilesList);
