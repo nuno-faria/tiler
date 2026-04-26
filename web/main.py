@@ -4,13 +4,16 @@ import uuid
 import shutil
 import traceback
 import time
+import zipfile
+import io
+from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Tuple, Dict, Any
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 import asyncio
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks, Request
-from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -544,7 +547,7 @@ def update_job_status(job_id: str, status: str, progress: int, message: str, ext
     print(f"[状态更新] {job_id}: {status} ({progress}%) - {message}")
 
 
-def run_tiler_job(job_id: str, image_path: str, tiles_paths: List[str], config: TilerConfig):
+def run_tiler_job(job_id: str, image_path: str, tiles_paths: List[str], config: TilerConfig, image_job_id: str = None, tiles_job_id: str = None):
     try:
         update_job_status(job_id, "running", 5, "正在加载瓦片...")
 
@@ -597,12 +600,22 @@ def run_tiler_job(job_id: str, image_path: str, tiles_paths: List[str], config: 
         output_path = OUTPUT_DIR / f"{job_id}.png"
         cv2.imwrite(str(output_path), img)
 
+        tiles_folder = find_tiles_folder(tiles_job_id) if tiles_job_id else None
+
         update_job_status(
             job_id, 
             "completed", 
             100, 
             f"成功生成马赛克图片！共使用 {len(boxes)} 个瓦片。",
-            {"output_path": str(output_path)}
+            {
+                "output_path": str(output_path),
+                "image_job_id": image_job_id,
+                "tiles_job_id": tiles_job_id,
+                "image_path": image_path,
+                "tiles_folder": str(tiles_folder) if tiles_folder else None,
+                "tiles_count": len(boxes),
+                "created_at": datetime.now().isoformat()
+            }
         )
         
     except TimeoutError as e:
@@ -931,7 +944,7 @@ async def run_tiler(
 
         update_job_status(job_id, "running", 0, "任务已加入队列...")
 
-        background_tasks.add_task(run_tiler_job, job_id, image_path, tiles_paths, config)
+        background_tasks.add_task(run_tiler_job, job_id, image_path, tiles_paths, config, image_job_id, tiles_job_id)
 
         print(f"\n[任务创建成功] Job ID: {job_id}")
         print(f"  - 源图片: {image_path}")
@@ -1081,6 +1094,201 @@ async def global_exception_handler(request: Request, exc: Exception):
             "detail": "服务器内部错误，请查看后台日志获取详细信息"
         }
     )
+
+
+@app.get("/api/export/zip/{job_id}")
+async def export_zip(job_id: str):
+    if not job_id or job_id.strip() == "" or job_id == "undefined" or job_id == "null":
+        raise HTTPException(status_code=400, detail="无效的任务ID")
+    
+    if job_id not in job_status:
+        raise HTTPException(status_code=404, detail=f"任务 '{job_id}' 不存在或已过期")
+    
+    job_data = job_status[job_id]
+    if job_data.get("status") != "completed":
+        raise HTTPException(status_code=400, detail=f"任务尚未完成，当前状态: {job_data.get('status')}")
+    
+    zip_buffer = io.BytesIO()
+    
+    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+        output_path = job_data.get("output_path")
+        if output_path and os.path.exists(output_path):
+            zip_file.write(output_path, "mosaic_result.png")
+        
+        image_path = job_data.get("image_path")
+        if image_path and os.path.exists(image_path):
+            image_name = os.path.basename(image_path)
+            zip_file.write(image_path, f"original_{image_name}")
+        
+        tiles_folder = job_data.get("tiles_folder")
+        if tiles_folder and os.path.exists(tiles_folder):
+            tile_files = find_all_image_files_in_folder(tiles_folder)
+            for tile_file in tile_files:
+                rel_path = os.path.relpath(tile_file, tiles_folder)
+                arcname = os.path.join("tiles", rel_path)
+                if os.path.exists(tile_file):
+                    zip_file.write(tile_file, arcname)
+        
+        info_content = f"""Tiler 马赛克导出信息
+========================
+任务ID: {job_id}
+创建时间: {job_data.get('created_at', '未知')}
+使用瓦片数: {job_data.get('tiles_count', '未知')}
+源图片ID: {job_data.get('image_job_id', '未知')}
+瓦片ID: {job_data.get('tiles_job_id', '未知')}
+
+文件说明:
+- mosaic_result.png: 生成的马赛克图片
+- original_*: 原始源图片
+- tiles/: 使用的瓦片图片文件夹
+"""
+        zip_file.writestr("README.txt", info_content)
+    
+    zip_buffer.seek(0)
+    
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    filename = f"tiler_export_{job_id[:8]}_{timestamp}.zip"
+    
+    return StreamingResponse(
+        io.BytesIO(zip_buffer.getvalue()),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f"attachment; filename={filename}"
+        }
+    )
+
+
+@app.get("/api/share/link/{job_id}")
+async def get_share_link(job_id: str, request: Request):
+    if not job_id or job_id.strip() == "" or job_id == "undefined" or job_id == "null":
+        raise HTTPException(status_code=400, detail="无效的任务ID")
+    
+    if job_id not in job_status:
+        raise HTTPException(status_code=404, detail=f"任务 '{job_id}' 不存在或已过期")
+    
+    job_data = job_status[job_id]
+    if job_data.get("status") != "completed":
+        raise HTTPException(status_code=400, detail=f"任务尚未完成，当前状态: {job_data.get('status')}")
+    
+    base_url = str(request.base_url).rstrip("/")
+    image_url = f"{base_url}/api/output/{job_id}"
+    export_url = f"{base_url}/api/export/zip/{job_id}"
+    
+    return {
+        "success": True,
+        "job_id": job_id,
+        "image_url": image_url,
+        "export_url": export_url,
+        "created_at": job_data.get("created_at"),
+        "tiles_count": job_data.get("tiles_count")
+    }
+
+
+@app.get("/api/share/card/{job_id}")
+async def get_share_card(job_id: str, request: Request):
+    if not job_id or job_id.strip() == "" or job_id == "undefined" or job_id == "null":
+        raise HTTPException(status_code=400, detail="无效的任务ID")
+    
+    if job_id not in job_status:
+        raise HTTPException(status_code=404, detail=f"任务 '{job_id}' 不存在或已过期")
+    
+    job_data = job_status[job_id]
+    if job_data.get("status") != "completed":
+        raise HTTPException(status_code=400, detail=f"任务尚未完成，当前状态: {job_data.get('status')}")
+    
+    base_url = str(request.base_url).rstrip("/")
+    image_url = f"{base_url}/api/output/{job_id}"
+    
+    html_card = f"""
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta property="og:title" content="Tiler 马赛克图片" />
+    <meta property="og:image" content="{image_url}" />
+    <meta property="og:description" content="使用 Tiler 生成的马赛克图片，共使用 {job_data.get('tiles_count', 'N/A')} 个瓦片" />
+    <title>Tiler 分享卡片</title>
+    <style>
+        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+        body {{
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }}
+        .card {{
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            text-align: center;
+        }}
+        .card h1 {{
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }}
+        .card img {{
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }}
+        .info {{
+            background: #f8f9ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }}
+        .info p {{
+            color: #666;
+            margin: 5px 0;
+        }}
+        .btn {{
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 600;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            margin: 5px;
+        }}
+        .btn:hover {{
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }}
+        .btn-secondary {{
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }}
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🎨 Tiler 马赛克图片</h1>
+        <img src="{image_url}" alt="马赛克图片">
+        <div class="info">
+            <p><strong>任务ID:</strong> {job_id}</p>
+            <p><strong>创建时间:</strong> {job_data.get('created_at', '未知')}</p>
+            <p><strong>使用瓦片数:</strong> {job_data.get('tiles_count', '未知')}</p>
+        </div>
+        <a href="{image_url}" class="btn" download>💾 下载图片</a>
+        <a href="{base_url}/api/export/zip/{job_id}" class="btn btn-secondary">📦 下载完整包</a>
+        <p style="margin-top: 20px; color: #999; font-size: 0.9em;">
+            由 <a href="{base_url}" style="color: #667eea; text-decoration: none;">Tiler</a> 生成
+        </p>
+    </div>
+</body>
+</html>
+"""
+    return HTMLResponse(content=html_card)
 
 
 static_dir = Path(__file__).parent / "static"

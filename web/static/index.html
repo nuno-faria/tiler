@@ -358,6 +358,305 @@
             display: none !important;
         }
 
+        .social-share {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .social-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: 25px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9em;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .social-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .social-btn.weibo {
+            background: #e6162d;
+            color: white;
+        }
+
+        .social-btn.wechat {
+            background: #07c160;
+            color: white;
+        }
+
+        .social-btn.qq {
+            background: #12b7f5;
+            color: white;
+        }
+
+        .social-btn.twitter {
+            background: #1da1f2;
+            color: white;
+        }
+
+        .social-btn.facebook {
+            background: #1877f2;
+            color: white;
+        }
+
+        .social-btn.copy-link {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .social-btn.share-card {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 15px;
+            max-width: 900px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 25px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            color: #333;
+            font-size: 1.5em;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 1.5em;
+            cursor: pointer;
+            color: #999;
+            padding: 5px;
+            transition: color 0.2s ease;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        .modal-body {
+            padding: 25px;
+        }
+
+        .help-section {
+            margin-bottom: 30px;
+        }
+
+        .help-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .help-section p {
+            color: #555;
+            line-height: 1.8;
+            margin-bottom: 10px;
+        }
+
+        .help-section ul {
+            margin-left: 20px;
+            color: #555;
+            line-height: 1.8;
+        }
+
+        .help-section li {
+            margin-bottom: 8px;
+        }
+
+        .help-box {
+            background: #f8f9ff;
+            border-left: 4px solid #667eea;
+            padding: 15px 20px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+
+        .help-box.warning {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+
+        .help-box.success {
+            background: #d4edda;
+            border-left-color: #28a745;
+        }
+
+        .help-tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .help-tab {
+            padding: 10px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s ease;
+        }
+
+        .help-tab:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .help-tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: transparent;
+        }
+
+        .help-tab-content {
+            display: none;
+        }
+
+        .help-tab-content.active {
+            display: block;
+        }
+
+        .param-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .param-table th, .param-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .param-table th {
+            background: #f8f9ff;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .param-table tr:hover {
+            background: #f8f9ff;
+        }
+
+        .help-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            font-size: 1.5em;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .help-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(102, 126, 234, 0.5);
+        }
+
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .result-header h3 {
+            margin: 0;
+            color: #333;
+        }
+
+        .result-info {
+            background: #f8f9ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+        .result-info p {
+            margin: 5px 0;
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        .result-info strong {
+            color: #333;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-weight: 500;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 2000;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+
         .info-box {
             background: #e7f3ff;
             border-left: 4px solid #2196f3;
@@ -658,19 +957,284 @@
             </div>
 
             <div class="result-container" id="resultContainer">
-                <h3 style="margin-bottom: 15px; color: #333;">✨ 处理完成！</h3>
+                <div class="result-header">
+                    <h3>✨ 处理完成！</h3>
+                </div>
+                <div class="result-info" id="resultInfo">
+                    <p><strong>任务ID:</strong> <span id="resultJobId">-</span></p>
+                    <p><strong>创建时间:</strong> <span id="resultCreatedAt">-</span></p>
+                    <p><strong>使用瓦片数:</strong> <span id="resultTilesCount">-</span></p>
+                </div>
                 <img class="result-img" id="resultImg" src="" alt="结果">
                 <div class="result-actions">
                     <button class="btn" id="downloadBtn" style="width: auto;">
                         💾 下载图片
                     </button>
-                    <button class="btn btn-secondary" id="newJobBtn" style="width: auto;">
+                    <button class="btn btn-secondary" id="downloadZipBtn" style="width: auto;">
+                        📦 导出ZIP包
+                    </button>
+                    <button class="btn btn-success" id="newJobBtn" style="width: auto;">
                         🔄 重新开始
+                    </button>
+                </div>
+                <div class="social-share" id="socialShare">
+                    <button class="social-btn weibo" data-platform="weibo">
+                        🔴 微博
+                    </button>
+                    <button class="social-btn wechat" data-platform="wechat">
+                        💚 微信
+                    </button>
+                    <button class="social-btn qq" data-platform="qq">
+                        🔵 QQ
+                    </button>
+                    <button class="social-btn twitter" data-platform="twitter">
+                        🐦 Twitter
+                    </button>
+                    <button class="social-btn facebook" data-platform="facebook">
+                        👤 Facebook
+                    </button>
+                    <button class="social-btn copy-link" id="copyLinkBtn">
+                        🔗 复制链接
+                    </button>
+                    <button class="social-btn share-card" id="shareCardBtn">
+                        🎴 分享卡片
                     </button>
                 </div>
             </div>
         </div>
     </div>
+
+    <button class="help-btn" id="helpBtn">❓</button>
+
+    <div class="modal-overlay" id="helpModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>📚 使用教程与帮助</h2>
+                <button class="modal-close" id="closeHelpBtn">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="help-tabs">
+                    <div class="help-tab active" data-tab="quickstart">快速入门</div>
+                    <div class="help-tab" data-tab="tiles">瓦片制作</div>
+                    <div class="help-tab" data-tab="params">参数说明</div>
+                    <div class="help-tab" data-tab="tips">高级技巧</div>
+                </div>
+
+                <div class="help-tab-content active" id="help-quickstart">
+                    <div class="help-section">
+                        <h3>🚀 快速开始</h3>
+                        <p>Tiler 是一个强大的图像马赛克工具，可以将您的图片转换成由许多小瓦片组成的艺术效果。</p>
+                        
+                        <div class="help-box success">
+                            <strong>使用步骤：</strong>
+                            <ol style="margin: 10px 0 0 20px;">
+                                <li>上传一张源图片（步骤1）</li>
+                                <li>选择或生成瓦片（步骤2）</li>
+                                <li>调整参数（步骤3）</li>
+                                <li>点击运行生成（步骤4）</li>
+                            </ol>
+                        </div>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>📷 步骤1：上传源图片</h3>
+                        <p>源图片是您想要转换成马赛克效果的原始图片。支持 PNG、JPG、JPEG 格式。</p>
+                        <div class="help-box warning">
+                            <strong>提示：</strong>建议使用高分辨率的图片，这样生成的马赛克效果会更加细腻。
+                        </div>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>🧩 步骤2：选择或生成瓦片</h3>
+                        <p>您有三种方式获取瓦片：</p>
+                        <ul>
+                            <li><strong>选择现有瓦片：</strong>使用内置的瓦片集合（如圆形、乐高、我的世界等）</li>
+                            <li><strong>生成新瓦片：</strong>上传一张基础图片，程序会自动生成不同颜色和旋转角度的瓦片</li>
+                            <li><strong>上传自定义瓦片：</strong>上传多张图片作为自定义瓦片集合</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="help-tab-content" id="help-tiles">
+                    <div class="help-section">
+                        <h3>🎨 瓦片制作指南</h3>
+                        <p>瓦片是构成马赛克图片的基本单元。好的瓦片设计可以让最终效果更加出色。</p>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>📐 瓦片尺寸建议</h3>
+                        <ul>
+                            <li><strong>推荐尺寸：</strong>100x100 到 300x300 像素</li>
+                            <li><strong>统一尺寸：</strong>所有瓦片最好使用相同的尺寸</li>
+                            <li><strong>正方形：</strong>建议使用正方形瓦片，效果最佳</li>
+                        </ul>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>🌈 瓦片颜色设计</h3>
+                        <div class="help-box">
+                            <strong>生成瓦片的最佳实践：</strong>
+                            <ul>
+                                <li>基础图片建议使用浅灰色（RGB: 240, 240, 240）</li>
+                                <li>确保图片有透明通道（PNG格式）</li>
+                                <li>避免使用过于复杂的图案</li>
+                            </ul>
+                        </div>
+                        <p>当您使用"生成新瓦片"功能时，程序会：</p>
+                        <ul>
+                            <li>根据颜色深度（DEPTH）生成不同颜色变体</li>
+                            <li>应用指定的旋转角度</li>
+                            <li>自动保存到瓦片文件夹</li>
+                        </ul>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>📁 瓦片数量建议</h3>
+                        <p>瓦片数量会影响最终效果：</p>
+                        <ul>
+                            <li><strong>太少：</strong>颜色匹配不够精确，效果较差</li>
+                            <li><strong>适中：</strong>50-500 个瓦片，效果平衡</li>
+                            <li><strong>太多：</strong>处理时间长，但效果更精细</li>
+                        </ul>
+                        <div class="help-box warning">
+                            <strong>注意：</strong>内置瓦片集合已经过优化，可以直接使用。
+                        </div>
+                    </div>
+                </div>
+
+                <div class="help-tab-content" id="help-params">
+                    <div class="help-section">
+                        <h3>⚙️ 参数详细说明</h3>
+                        <p>以下是所有可调整参数的详细说明：</p>
+                        
+                        <table class="param-table">
+                            <thead>
+                                <tr>
+                                    <th>参数名称</th>
+                                    <th>默认值</th>
+                                    <th>说明</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>COLOR_DEPTH</strong><br><small>颜色深度</small></td>
+                                    <td>32</td>
+                                    <td>颜色量化的级别。值越大，颜色匹配越精确。<br>计算公式：(值)^3 = 颜色数量<br>例如：32 → 32768 种颜色</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>IMAGE_SCALE</strong><br><small>图片缩放</small></td>
+                                    <td>1.0</td>
+                                    <td>源图片的缩放比例。<br>• 1.0 = 原始尺寸<br>• 减小此值可以加快处理速度<br>• 增大此值可以获得更高分辨率的输出</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>RESIZING_SCALES</strong><br><small>瓦片缩放</small></td>
+                                    <td>[0.5, 0.4, 0.3, 0.2, 0.1]</td>
+                                    <td>瓦片的多种缩放比例。<br>多种比例可以让瓦片适应不同大小的区域，产生更丰富的效果。</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>PIXEL_SHIFT</strong><br><small>像素偏移</small></td>
+                                    <td>(5, 5)</td>
+                                    <td>每个瓦片框的偏移像素。<br>• 较小的值 = 更多瓦片 = 更精细的效果<br>• 较大的值 = 更少瓦片 = 更快的处理</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>OVERLAP_TILES</strong><br><small>瓦片重叠</small></td>
+                                    <td>False</td>
+                                    <td>是否允许瓦片重叠。<br>• 勾选：瓦片可以重叠，可能产生更丰富的效果<br>• 不勾选：瓦片不重叠，排列更整齐</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>POOL_SIZE</strong><br><small>进程池大小</small></td>
+                                    <td>4</td>
+                                    <td>并行处理的进程数。<br>建议设置为 CPU 核心数，以获得最佳性能。</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>🎯 生成瓦片参数</h3>
+                        <table class="param-table">
+                            <thead>
+                                <tr>
+                                    <th>参数名称</th>
+                                    <th>默认值</th>
+                                    <th>说明</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>DEPTH</strong><br><small>颜色深度</small></td>
+                                    <td>4</td>
+                                    <td>颜色通道的细分数量。<br>计算公式：(值+1)^3 = 颜色变体数量<br>例如：4 → 125 种颜色变体</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>ROTATIONS</strong><br><small>旋转角度</small></td>
+                                    <td>[0]</td>
+                                    <td>瓦片的旋转角度数组。<br>例如：[0, 90, 180, 270] 会生成4个旋转方向的瓦片。</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="help-tab-content" id="help-tips">
+                    <div class="help-section">
+                        <h3>💡 高级技巧</h3>
+                        <p>掌握这些技巧可以帮助您创建更出色的马赛克效果。</p>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>🎨 获得最佳效果的建议</h3>
+                        <div class="help-box success">
+                            <strong>效果优化秘诀：</strong>
+                            <ol>
+                                <li><strong>选择合适的瓦片：</strong>瓦片的风格应该与源图片相匹配</li>
+                                <li><strong>调整颜色深度：</strong>对于色彩丰富的图片，使用较高的 COLOR_DEPTH</li>
+                                <li><strong>控制瓦片密度：</strong>通过 PIXEL_SHIFT 调整瓦片的密集程度</li>
+                                <li><strong>尝试瓦片重叠：</strong>启用 OVERLAP_TILES 可以获得更有趣的效果</li>
+                            </ol>
+                        </div>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>⚡ 性能优化</h3>
+                        <ul>
+                            <li><strong>图片缩放：</strong>如果处理时间太长，尝试减小 IMAGE_SCALE</li>
+                            <li><strong>瓦片数量：</strong>瓦片数量越多，处理时间越长</li>
+                            <li><strong>进程池：</strong>将 POOL_SIZE 设置为 CPU 核心数以获得最佳性能</li>
+                            <li><strong>颜色深度：</strong>较低的 COLOR_DEPTH 可以加快处理速度</li>
+                        </ul>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>🌐 分享与导出</h3>
+                        <p>完成后，您可以：</p>
+                        <ul>
+                            <li><strong>下载图片：</strong>直接保存生成的马赛克图片</li>
+                            <li><strong>导出ZIP包：</strong>包含马赛克图、原图和使用的瓦片</li>
+                            <li><strong>分享链接：</strong>复制图片链接分享给他人</li>
+                            <li><strong>分享卡片：</strong>生成带样式的分享页面</li>
+                            <li><strong>社交分享：</strong>一键分享到微博、微信等平台</li>
+                        </ul>
+                    </div>
+
+                    <div class="help-section">
+                        <h3>🛠️ 故障排除</h3>
+                        <div class="help-box warning">
+                            <strong>常见问题：</strong>
+                            <ul>
+                                <li><strong>处理时间过长：</strong>尝试减小 IMAGE_SCALE 或 COLOR_DEPTH</li>
+                                <li><strong>效果不满意：</strong>尝试更换瓦片类型或调整参数</li>
+                                <li><strong>颜色不匹配：</strong>增加 COLOR_DEPTH 或使用更多瓦片</li>
+                                <li><strong>瓦片重叠问题：</strong>尝试启用或禁用 OVERLAP_TILES</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
 
     <script>
         const API_BASE = '';
@@ -680,7 +1244,9 @@
             tilesJobId: null,
             tileGenImageJobId: null,
             uploadedTilesFiles: [],
-            selectedTile: null
+            selectedTile: null,
+            currentJobId: null,
+            currentJobData: null
         };
 
         let currentPollInterval = null;
@@ -1040,8 +1606,16 @@
                     (statusData) => {
                         progressText.innerHTML = `<span class="status-badge status-completed">✅ 完成!</span> ${statusData.message}`;
                         
+                        state.currentJobId = jobId;
+                        state.currentJobData = statusData;
+                        
                         const resultImg = document.getElementById('resultImg');
                         resultImg.src = `${API_BASE}/api/output/${jobId}?t=${Date.now()}`;
+                        
+                        document.getElementById('resultJobId').textContent = jobId;
+                        document.getElementById('resultCreatedAt').textContent = statusData.created_at || new Date().toLocaleString();
+                        document.getElementById('resultTilesCount').textContent = statusData.tiles_count || '未知';
+                        
                         resultContainer.classList.add('show');
                         runBtn.disabled = false;
                     },
@@ -1205,7 +1779,126 @@
             document.getElementById('newJobBtn').addEventListener('click', () => {
                 location.reload();
             });
+
+            document.getElementById('downloadZipBtn').addEventListener('click', () => {
+                if (!state.currentJobId) {
+                    showToast('请先生成马赛克图片', 'error');
+                    return;
+                }
+                const link = document.createElement('a');
+                link.href = `${API_BASE}/api/export/zip/${state.currentJobId}`;
+                link.download = `tiler_export_${state.currentJobId}.zip`;
+                link.click();
+                showToast('开始下载ZIP包...', 'success');
+            });
+
+            document.getElementById('copyLinkBtn').addEventListener('click', async () => {
+                if (!state.currentJobId) {
+                    showToast('请先生成马赛克图片', 'error');
+                    return;
+                }
+                try {
+                    const response = await fetch(`${API_BASE}/api/share/link/${state.currentJobId}`);
+                    const data = await response.json();
+                    if (data.success) {
+                        await navigator.clipboard.writeText(data.image_url);
+                        showToast('链接已复制到剪贴板！', 'success');
+                    } else {
+                        throw new Error('获取分享链接失败');
+                    }
+                } catch (error) {
+                    const imageUrl = `${window.location.origin}${API_BASE}/api/output/${state.currentJobId}`;
+                    try {
+                        await navigator.clipboard.writeText(imageUrl);
+                        showToast('链接已复制到剪贴板！', 'success');
+                    } catch (e) {
+                        showToast('复制失败，请手动复制链接', 'error');
+                    }
+                }
+            });
+
+            document.getElementById('shareCardBtn').addEventListener('click', () => {
+                if (!state.currentJobId) {
+                    showToast('请先生成马赛克图片', 'error');
+                    return;
+                }
+                window.open(`${API_BASE}/api/share/card/${state.currentJobId}`, '_blank');
+            });
+
+            document.querySelectorAll('.social-btn[data-platform]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!state.currentJobId) {
+                        showToast('请先生成马赛克图片', 'error');
+                        return;
+                    }
+                    const platform = btn.dataset.platform;
+                    const imageUrl = encodeURIComponent(`${window.location.origin}${API_BASE}/api/output/${state.currentJobId}`);
+                    const shareUrl = encodeURIComponent(window.location.href);
+                    const title = encodeURIComponent('我用Tiler生成了一张马赛克图片！');
+                    const description = encodeURIComponent('快来看看这张由Tiler生成的精美马赛克图片吧！');
+
+                    let url = '';
+                    switch (platform) {
+                        case 'weibo':
+                            url = `https://service.weibo.com/share/share.php?url=${shareUrl}&title=${title}&pic=${imageUrl}`;
+                            break;
+                        case 'wechat':
+                            showToast('请截图分享到微信', 'info');
+                            return;
+                        case 'qq':
+                            url = `https://connect.qq.com/widget/shareqq/index.html?url=${shareUrl}&title=${title}&summary=${description}&pics=${imageUrl}`;
+                            break;
+                        case 'twitter':
+                            url = `https://twitter.com/intent/tweet?text=${title}&url=${shareUrl}`;
+                            break;
+                        case 'facebook':
+                            url = `https://www.facebook.com/sharer/sharer.php?u=${shareUrl}&quote=${title}`;
+                            break;
+                    }
+
+                    if (url) {
+                        window.open(url, '_blank', 'width=600,height=400');
+                    }
+                });
+            });
+
+            const helpModal = document.getElementById('helpModal');
+            
+            document.getElementById('helpBtn').addEventListener('click', () => {
+                helpModal.classList.add('show');
+            });
+
+            document.getElementById('closeHelpBtn').addEventListener('click', () => {
+                helpModal.classList.remove('show');
+            });
+
+            helpModal.addEventListener('click', (e) => {
+                if (e.target === helpModal) {
+                    helpModal.classList.remove('show');
+                }
+            });
+
+            document.querySelectorAll('.help-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.help-tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.help-tab-content').forEach(c => c.classList.remove('active'));
+
+                    tab.classList.add('active');
+                    const tabId = tab.dataset.tab;
+                    document.getElementById(`help-${tabId}`).classList.add('active');
+                });
+            });
         });
+
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
     </script>
 </body>
 </html>
