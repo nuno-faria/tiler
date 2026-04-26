@@ -46,8 +46,99 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 WEB_TILES_DIR.mkdir(parents=True, exist_ok=True)
 
 job_status: Dict[str, Dict[str, Any]] = {}
+batch_job_status: Dict[str, Dict[str, Any]] = {}
+history_records: List[Dict[str, Any]] = []
+HISTORY_FILE = Path(__file__).parent / "history.json"
+MAX_HISTORY_ITEMS = 50
 
 SUPPORTED_IMAGE_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.bmp', '.tiff', '.tif'}
+
+STYLE_PRESETS = {
+    "default": {
+        "name": "默认",
+        "description": "标准配置，适用于大多数场景",
+        "icon": "🎨",
+        "config": {
+            "color_depth": 32,
+            "image_scale": 1.0,
+            "resizing_scales": [0.5, 0.4, 0.3, 0.2, 0.1],
+            "pixel_shift_x": 5,
+            "pixel_shift_y": 5,
+            "overlap_tiles": False,
+            "pool_size": 4
+        }
+    },
+    "vintage": {
+        "name": "复古",
+        "description": "低颜色深度，模拟复古像素艺术效果",
+        "icon": "📷",
+        "config": {
+            "color_depth": 8,
+            "image_scale": 1.0,
+            "resizing_scales": [0.6, 0.4, 0.3, 0.2],
+            "pixel_shift_x": 8,
+            "pixel_shift_y": 8,
+            "overlap_tiles": True,
+            "pool_size": 4
+        }
+    },
+    "pixel": {
+        "name": "像素风",
+        "description": "高分辨率瓦片，像素化艺术风格",
+        "icon": "🕹️",
+        "config": {
+            "color_depth": 64,
+            "image_scale": 1.0,
+            "resizing_scales": [1.0, 0.8, 0.6, 0.4],
+            "pixel_shift_x": 3,
+            "pixel_shift_y": 3,
+            "overlap_tiles": False,
+            "pool_size": 4
+        }
+    },
+    "minimal": {
+        "name": "简约",
+        "description": "大瓦片尺寸，简约现代风格",
+        "icon": "◇",
+        "config": {
+            "color_depth": 16,
+            "image_scale": 0.8,
+            "resizing_scales": [0.8, 0.6, 0.4],
+            "pixel_shift_x": 15,
+            "pixel_shift_y": 15,
+            "overlap_tiles": False,
+            "pool_size": 4
+        }
+    },
+    "detailed": {
+        "name": "精细",
+        "description": "高细节模式，处理时间较长但效果更佳",
+        "icon": "🔍",
+        "config": {
+            "color_depth": 64,
+            "image_scale": 1.5,
+            "resizing_scales": [0.5, 0.4, 0.3, 0.2, 0.15, 0.1],
+            "pixel_shift_x": 2,
+            "pixel_shift_y": 2,
+            "overlap_tiles": True,
+            "pool_size": 8
+        }
+    },
+    "quick": {
+        "name": "快速预览",
+        "description": "快速生成预览，适合测试效果",
+        "icon": "⚡",
+        "config": {
+            "color_depth": 16,
+            "image_scale": 0.5,
+            "resizing_scales": [0.3, 0.2],
+            "pixel_shift_x": 20,
+            "pixel_shift_y": 20,
+            "overlap_tiles": False,
+            "pool_size": 4
+        }
+    }
+}
 
 
 class TilerConfig(BaseModel):
@@ -601,6 +692,32 @@ def run_tiler_job(job_id: str, image_path: str, tiles_paths: List[str], config: 
         cv2.imwrite(str(output_path), img)
 
         tiles_folder = find_tiles_folder(tiles_job_id) if tiles_job_id else None
+        
+        thumbnail_path = OUTPUT_DIR / f"thumb_{job_id}.png"
+        generate_thumbnail(str(output_path), str(thumbnail_path))
+        
+        config_dict = {
+            "color_depth": config.color_depth,
+            "image_scale": config.image_scale,
+            "resizing_scales": config.resizing_scales,
+            "pixel_shift_x": config.pixel_shift_x,
+            "pixel_shift_y": config.pixel_shift_y,
+            "overlap_tiles": config.overlap_tiles,
+            "pool_size": config.pool_size
+        }
+        
+        add_to_history({
+            "job_id": job_id,
+            "image_job_id": image_job_id,
+            "tiles_job_id": tiles_job_id,
+            "tiles_count": len(boxes),
+            "config": config_dict,
+            "output_path": str(output_path),
+            "thumbnail_path": str(thumbnail_path),
+            "image_path": image_path,
+            "tiles_folder": str(tiles_folder) if tiles_folder else None,
+            "created_at": datetime.now().isoformat()
+        })
 
         update_job_status(
             job_id, 
@@ -614,7 +731,9 @@ def run_tiler_job(job_id: str, image_path: str, tiles_paths: List[str], config: 
                 "image_path": image_path,
                 "tiles_folder": str(tiles_folder) if tiles_folder else None,
                 "tiles_count": len(boxes),
-                "created_at": datetime.now().isoformat()
+                "created_at": datetime.now().isoformat(),
+                "config": config_dict,
+                "thumbnail_path": str(thumbnail_path)
             }
         )
         
@@ -1294,3 +1413,664 @@ async def get_share_card(job_id: str, request: Request):
 static_dir = Path(__file__).parent / "static"
 if static_dir.exists():
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+
+def load_history():
+    global history_records
+    try:
+        if HISTORY_FILE.exists():
+            with open(HISTORY_FILE, 'r', encoding='utf-8') as f:
+                history_records = json.load(f)
+    except Exception as e:
+        print(f"[警告] 加载历史记录失败: {e}")
+        history_records = []
+
+
+def save_history():
+    try:
+        with open(HISTORY_FILE, 'w', encoding='utf-8') as f:
+            json.dump(history_records[-MAX_HISTORY_ITEMS:], f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"[警告] 保存历史记录失败: {e}")
+
+
+def add_to_history(job_data: Dict[str, Any]):
+    global history_records
+    record = {
+        "id": job_data.get("job_id") or str(uuid.uuid4()),
+        "image_job_id": job_data.get("image_job_id"),
+        "tiles_job_id": job_data.get("tiles_job_id"),
+        "tiles_count": job_data.get("tiles_count"),
+        "config": job_data.get("config", {}),
+        "output_path": job_data.get("output_path"),
+        "image_path": job_data.get("image_path"),
+        "tiles_folder": job_data.get("tiles_folder"),
+        "created_at": job_data.get("created_at") or datetime.now().isoformat(),
+        "thumbnail_path": job_data.get("thumbnail_path")
+    }
+    history_records.insert(0, record)
+    if len(history_records) > MAX_HISTORY_ITEMS:
+        history_records = history_records[:MAX_HISTORY_ITEMS]
+    save_history()
+    return record
+
+
+def generate_thumbnail(image_path: str, thumbnail_path: str, max_size: int = 200):
+    try:
+        img = safe_cv2_imread(image_path)
+        if img is None:
+            return None
+        h, w = img.shape[:2]
+        scale = min(max_size / w, max_size / h)
+        if scale < 1:
+            img = cv2.resize(img, (int(w * scale), int(h * scale)))
+        cv2.imwrite(str(thumbnail_path), img)
+        return str(thumbnail_path)
+    except Exception as e:
+        print(f"[警告] 生成缩略图失败: {e}")
+        return None
+
+
+@app.get("/api/styles/list")
+async def list_style_presets():
+    try:
+        presets_list = []
+        for preset_id, preset_data in STYLE_PRESETS.items():
+            presets_list.append({
+                "id": preset_id,
+                "name": preset_data["name"],
+                "description": preset_data["description"],
+                "icon": preset_data["icon"],
+                "config": preset_data["config"]
+            })
+        return {
+            "success": True,
+            "presets": presets_list,
+            "count": len(presets_list)
+        }
+    except Exception as e:
+        print(f"[错误] 获取风格预设列表失败: {e}")
+        traceback.print_exc()
+        return {
+            "success": False,
+            "presets": [],
+            "count": 0,
+            "error": str(e)
+        }
+
+
+@app.get("/api/styles/{preset_id}")
+async def get_style_preset(preset_id: str):
+    try:
+        if preset_id not in STYLE_PRESETS:
+            raise HTTPException(status_code=404, detail=f"风格预设 '{preset_id}' 不存在")
+        
+        preset_data = STYLE_PRESETS[preset_id]
+        return {
+            "success": True,
+            "id": preset_id,
+            "name": preset_data["name"],
+            "description": preset_data["description"],
+            "icon": preset_data["icon"],
+            "config": preset_data["config"]
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[错误] 获取风格预设失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"获取风格预设失败: {str(e)}")
+
+
+class BatchImageUpload(BaseModel):
+    image_job_ids: List[str]
+    tiles_job_id: str
+    style_preset: Optional[str] = None
+    color_depth: Optional[int] = None
+    image_scale: Optional[float] = None
+    resizing_scales: Optional[List[float]] = None
+    pixel_shift_x: Optional[int] = None
+    pixel_shift_y: Optional[int] = None
+    overlap_tiles: Optional[bool] = None
+    pool_size: Optional[int] = None
+
+
+@app.post("/api/batch/upload")
+async def batch_upload_images(files: List[UploadFile] = File(...)):
+    try:
+        uploaded = []
+        skipped = []
+        
+        for file in files:
+            ext = Path(file.filename).suffix.lower()
+            if ext not in SUPPORTED_IMAGE_EXTENSIONS:
+                skipped.append(file.filename)
+                continue
+            
+            job_id = str(uuid.uuid4())
+            file_path = UPLOAD_DIR / f"{job_id}{ext}"
+            
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(file.file, buffer)
+            
+            uploaded.append({
+                "job_id": job_id,
+                "filename": file.filename,
+                "path": str(file_path)
+            })
+        
+        print(f"\n[批量上传] 成功上传 {len(uploaded)} 个文件")
+        if skipped:
+            print(f"  - 跳过 {len(skipped)} 个不支持的文件")
+        
+        return {
+            "success": True,
+            "uploaded": uploaded,
+            "skipped": skipped,
+            "count": len(uploaded)
+        }
+    except Exception as e:
+        print(f"[错误] 批量上传失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"批量上传失败: {str(e)}")
+
+
+@app.post("/api/batch/run")
+async def run_batch_tiler(
+    background_tasks: BackgroundTasks,
+    image_job_ids: str = Form(...),
+    tiles_job_id: str = Form(...),
+    style_preset: Optional[str] = Form(None),
+    color_depth: Optional[int] = Form(None),
+    image_scale: Optional[float] = Form(None),
+    resizing_scales: Optional[str] = Form(None),
+    pixel_shift_x: Optional[int] = Form(None),
+    pixel_shift_y: Optional[int] = Form(None),
+    overlap_tiles: Optional[bool] = Form(None),
+    pool_size: Optional[int] = Form(None)
+):
+    try:
+        try:
+            import ast
+            ids_list = ast.literal_eval(image_job_ids)
+            if not isinstance(ids_list, list):
+                ids_list = [image_job_ids]
+        except:
+            ids_list = [image_job_ids]
+        
+        print(f"\n[批量处理] 开始创建批量任务，共 {len(ids_list)} 张图片")
+        
+        config_dict = {}
+        if style_preset and style_preset in STYLE_PRESETS:
+            config_dict = STYLE_PRESETS[style_preset]["config"].copy()
+            print(f"  - 使用风格预设: {style_preset}")
+        
+        if color_depth is not None:
+            config_dict["color_depth"] = color_depth
+        if image_scale is not None:
+            config_dict["image_scale"] = image_scale
+        if resizing_scales:
+            try:
+                import json
+                config_dict["resizing_scales"] = json.loads(resizing_scales)
+            except:
+                try:
+                    config_dict["resizing_scales"] = eval(resizing_scales)
+                except:
+                    pass
+        if pixel_shift_x is not None:
+            config_dict["pixel_shift_x"] = pixel_shift_x
+        if pixel_shift_y is not None:
+            config_dict["pixel_shift_y"] = pixel_shift_y
+        if overlap_tiles is not None:
+            config_dict["overlap_tiles"] = overlap_tiles
+        if pool_size is not None:
+            config_dict["pool_size"] = pool_size
+        
+        tiles_folder = find_tiles_folder(tiles_job_id)
+        if not tiles_folder:
+            raise HTTPException(
+                status_code=404, 
+                detail=f"未找到瓦片文件夹: {tiles_job_id}"
+            )
+        
+        batch_job_id = str(uuid.uuid4())
+        batch_job_status[batch_job_id] = {
+            "status": "running",
+            "total": len(ids_list),
+            "completed": 0,
+            "failed": 0,
+            "jobs": [],
+            "started_at": datetime.now().isoformat()
+        }
+        
+        background_tasks.add_task(
+            run_batch_jobs,
+            batch_job_id,
+            ids_list,
+            str(tiles_folder),
+            config_dict
+        )
+        
+        return {
+            "success": True,
+            "batch_job_id": batch_job_id,
+            "total": len(ids_list),
+            "message": f"批量处理任务已创建，共 {len(ids_list)} 张图片"
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[错误] 创建批量任务失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"创建批量任务失败: {str(e)}")
+
+
+def run_batch_jobs(batch_job_id: str, image_job_ids: List[str], tiles_folder: str, config_dict: Dict):
+    try:
+        for idx, image_job_id in enumerate(image_job_ids):
+            try:
+                print(f"\n[批量处理] 处理第 {idx + 1}/{len(image_job_ids)} 张图片: {image_job_id}")
+                
+                image_files = list(UPLOAD_DIR.glob(f"{image_job_id}.*"))
+                if not image_files:
+                    print(f"  [警告] 未找到图片: {image_job_id}")
+                    batch_job_status[batch_job_id]["failed"] += 1
+                    batch_job_status[batch_job_id]["jobs"].append({
+                        "image_job_id": image_job_id,
+                        "status": "failed",
+                        "error": "未找到图片文件"
+                    })
+                    continue
+                
+                image_path = str(image_files[0])
+                job_id = str(uuid.uuid4())
+                
+                config = TilerConfig(
+                    color_depth=config_dict.get("color_depth", 32),
+                    image_scale=config_dict.get("image_scale", 1.0),
+                    resizing_scales=config_dict.get("resizing_scales", [0.5, 0.4, 0.3, 0.2, 0.1]),
+                    pixel_shift_x=config_dict.get("pixel_shift_x", 5),
+                    pixel_shift_y=config_dict.get("pixel_shift_y", 5),
+                    overlap_tiles=config_dict.get("overlap_tiles", False),
+                    pool_size=config_dict.get("pool_size", 4)
+                )
+                
+                update_job_status(job_id, "running", 5, "正在加载瓦片...")
+                job_status[job_id]["config"] = config_dict
+                
+                tiles, loaded_count = load_tiles_safe(
+                    [tiles_folder],
+                    color_depth=config.color_depth,
+                    resizing_scales=config.resizing_scales
+                )
+                
+                if len(tiles) == 0 or loaded_count == 0:
+                    update_job_status(job_id, "failed", 0, "没有加载到任何有效的瓦片图片")
+                    batch_job_status[batch_job_id]["failed"] += 1
+                    batch_job_status[batch_job_id]["jobs"].append({
+                        "job_id": job_id,
+                        "image_job_id": image_job_id,
+                        "status": "failed",
+                        "error": "没有加载到有效的瓦片"
+                    })
+                    continue
+                
+                update_job_status(job_id, "running", 20, f"已加载 {loaded_count} 个瓦片，正在处理图片...")
+                
+                pixel_shift = (config.pixel_shift_x, config.pixel_shift_y) if (config.pixel_shift_x and config.pixel_shift_y) else None
+                
+                boxes, original_res = get_processed_image_boxes_single_thread(
+                    image_path,
+                    tiles,
+                    color_depth=config.color_depth,
+                    image_scale=config.image_scale,
+                    pixel_shift=pixel_shift,
+                    timeout_seconds=600
+                )
+                
+                if len(boxes) == 0:
+                    update_job_status(job_id, "failed", 0, "没有生成任何图片块")
+                    batch_job_status[batch_job_id]["failed"] += 1
+                    batch_job_status[batch_job_id]["jobs"].append({
+                        "job_id": job_id,
+                        "image_job_id": image_job_id,
+                        "status": "failed",
+                        "error": "没有生成任何图片块"
+                    })
+                    continue
+                
+                update_job_status(job_id, "running", 70, f"正在生成马赛克图片 ({len(boxes)} 个瓦片)...")
+                
+                img = create_tiled_image(
+                    boxes,
+                    original_res,
+                    overlap_tiles=config.overlap_tiles,
+                    timeout_seconds=600
+                )
+                
+                output_path = OUTPUT_DIR / f"{job_id}.png"
+                cv2.imwrite(str(output_path), img)
+                
+                thumbnail_path = OUTPUT_DIR / f"thumb_{job_id}.png"
+                generate_thumbnail(str(output_path), str(thumbnail_path))
+                
+                update_job_status(
+                    job_id,
+                    "completed",
+                    100,
+                    f"成功生成马赛克图片！共使用 {len(boxes)} 个瓦片。",
+                    {
+                        "output_path": str(output_path),
+                        "thumbnail_path": str(thumbnail_path),
+                        "image_job_id": image_job_id,
+                        "tiles_job_id": None,
+                        "image_path": image_path,
+                        "tiles_folder": tiles_folder,
+                        "tiles_count": len(boxes),
+                        "created_at": datetime.now().isoformat(),
+                        "config": config_dict
+                    }
+                )
+                
+                add_to_history({
+                    "job_id": job_id,
+                    "image_job_id": image_job_id,
+                    "tiles_count": len(boxes),
+                    "config": config_dict,
+                    "output_path": str(output_path),
+                    "thumbnail_path": str(thumbnail_path),
+                    "image_path": image_path,
+                    "tiles_folder": tiles_folder,
+                    "created_at": datetime.now().isoformat()
+                })
+                
+                batch_job_status[batch_job_id]["completed"] += 1
+                batch_job_status[batch_job_id]["jobs"].append({
+                    "job_id": job_id,
+                    "image_job_id": image_job_id,
+                    "status": "completed",
+                    "tiles_count": len(boxes),
+                    "output_path": str(output_path)
+                })
+                
+            except Exception as e:
+                print(f"[错误] 处理图片 {image_job_id} 失败: {e}")
+                traceback.print_exc()
+                batch_job_status[batch_job_id]["failed"] += 1
+                batch_job_status[batch_job_id]["jobs"].append({
+                    "image_job_id": image_job_id,
+                    "status": "failed",
+                    "error": str(e)
+                })
+        
+        batch_job_status[batch_job_id]["status"] = "completed"
+        batch_job_status[batch_job_id]["completed_at"] = datetime.now().isoformat()
+        print(f"\n[批量处理] 批量任务完成: {batch_job_id}")
+        
+    except Exception as e:
+        print(f"[严重错误] 批量处理任务失败: {e}")
+        traceback.print_exc()
+        batch_job_status[batch_job_id]["status"] = "failed"
+        batch_job_status[batch_job_id]["error"] = str(e)
+
+
+@app.get("/api/batch/status/{batch_job_id}")
+async def get_batch_job_status(batch_job_id: str):
+    try:
+        if not batch_job_id or batch_job_id.strip() == "" or batch_job_id == "undefined":
+            raise HTTPException(status_code=400, detail="无效的批量任务ID")
+        
+        if batch_job_id not in batch_job_status:
+            raise HTTPException(status_code=404, detail=f"批量任务 '{batch_job_id}' 不存在或已过期")
+        
+        result = batch_job_status[batch_job_id].copy()
+        result["success"] = True
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[错误] 获取批量任务状态失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"获取批量任务状态失败: {str(e)}")
+
+
+@app.get("/api/preview/generate")
+async def generate_preview(
+    image_job_id: str,
+    tiles_job_id: str,
+    style_preset: Optional[str] = None,
+    color_depth: Optional[int] = None,
+    image_scale: Optional[float] = None,
+    resizing_scales: Optional[str] = None,
+    pixel_shift_x: Optional[int] = None,
+    pixel_shift_y: Optional[int] = None,
+    overlap_tiles: Optional[bool] = None,
+    pool_size: Optional[int] = None
+):
+    try:
+        print(f"\n[生成预览] 开始生成预览图")
+        
+        config_dict = {}
+        if style_preset and style_preset in STYLE_PRESETS:
+            config_dict = STYLE_PRESETS[style_preset]["config"].copy()
+        
+        if color_depth is not None:
+            config_dict["color_depth"] = color_depth
+        if image_scale is not None:
+            config_dict["image_scale"] = image_scale
+        if resizing_scales:
+            try:
+                import json
+                config_dict["resizing_scales"] = json.loads(resizing_scales)
+            except:
+                pass
+        if pixel_shift_x is not None:
+            config_dict["pixel_shift_x"] = pixel_shift_x
+        if pixel_shift_y is not None:
+            config_dict["pixel_shift_y"] = pixel_shift_y
+        if overlap_tiles is not None:
+            config_dict["overlap_tiles"] = overlap_tiles
+        
+        config = TilerConfig(
+            color_depth=config_dict.get("color_depth", 16),
+            image_scale=min(config_dict.get("image_scale", 0.5), 0.5),
+            resizing_scales=config_dict.get("resizing_scales", [0.3, 0.2]),
+            pixel_shift_x=max(config_dict.get("pixel_shift_x", 15), 15),
+            pixel_shift_y=max(config_dict.get("pixel_shift_y", 15), 15),
+            overlap_tiles=config_dict.get("overlap_tiles", False),
+            pool_size=config_dict.get("pool_size", 4)
+        )
+        
+        image_files = list(UPLOAD_DIR.glob(f"{image_job_id}.*"))
+        if not image_files:
+            raise HTTPException(status_code=404, detail=f"未找到源图片: {image_job_id}")
+        
+        tiles_folder = find_tiles_folder(tiles_job_id)
+        if not tiles_folder:
+            raise HTTPException(status_code=404, detail=f"未找到瓦片文件夹: {tiles_job_id}")
+        
+        image_path = str(image_files[0])
+        
+        tiles, loaded_count = load_tiles_safe(
+            [str(tiles_folder)],
+            color_depth=config.color_depth,
+            resizing_scales=config.resizing_scales
+        )
+        
+        if len(tiles) == 0 or loaded_count == 0:
+            raise HTTPException(status_code=400, detail="没有加载到任何有效的瓦片图片")
+        
+        pixel_shift = (config.pixel_shift_x, config.pixel_shift_y) if (config.pixel_shift_x and config.pixel_shift_y) else None
+        
+        boxes, original_res = get_processed_image_boxes_single_thread(
+            image_path,
+            tiles,
+            color_depth=config.color_depth,
+            image_scale=config.image_scale,
+            pixel_shift=pixel_shift,
+            timeout_seconds=120
+        )
+        
+        if len(boxes) == 0:
+            raise HTTPException(status_code=400, detail="没有生成任何图片块")
+        
+        img = create_tiled_image(
+            boxes,
+            original_res,
+            overlap_tiles=config.overlap_tiles,
+            timeout_seconds=120
+        )
+        
+        preview_id = str(uuid.uuid4())
+        preview_path = OUTPUT_DIR / f"preview_{preview_id}.png"
+        cv2.imwrite(str(preview_path), img)
+        
+        return {
+            "success": True,
+            "preview_id": preview_id,
+            "tiles_count": len(boxes),
+            "output_size": original_res,
+            "preview_url": f"/api/output/preview_{preview_id}"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[错误] 生成预览失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"生成预览失败: {str(e)}")
+
+
+@app.get("/api/history/list")
+async def list_history(limit: int = 20):
+    try:
+        load_history()
+        limited = history_records[:min(limit, len(history_records))]
+        return {
+            "success": True,
+            "history": limited,
+            "count": len(limited),
+            "total": len(history_records)
+        }
+    except Exception as e:
+        print(f"[错误] 获取历史记录失败: {e}")
+        traceback.print_exc()
+        return {
+            "success": False,
+            "history": [],
+            "count": 0,
+            "total": 0,
+            "error": str(e)
+        }
+
+
+@app.get("/api/history/{job_id}")
+async def get_history_item(job_id: str):
+    try:
+        load_history()
+        for record in history_records:
+            if record.get("id") == job_id:
+                return {
+                    "success": True,
+                    "record": record
+                }
+        raise HTTPException(status_code=404, detail=f"历史记录 '{job_id}' 不存在")
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[错误] 获取历史记录失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"获取历史记录失败: {str(e)}")
+
+
+@app.delete("/api/history/{job_id}")
+async def delete_history_item(job_id: str):
+    try:
+        load_history()
+        global history_records
+        original_length = len(history_records)
+        history_records = [r for r in history_records if r.get("id") != job_id]
+        save_history()
+        
+        if len(history_records) < original_length:
+            return {
+                "success": True,
+                "message": f"已删除历史记录: {job_id}"
+            }
+        else:
+            raise HTTPException(status_code=404, detail=f"历史记录 '{job_id}' 不存在")
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[错误] 删除历史记录失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"删除历史记录失败: {str(e)}")
+
+
+@app.delete("/api/history")
+async def clear_all_history():
+    try:
+        global history_records
+        history_records = []
+        save_history()
+        return {
+            "success": True,
+            "message": "已清空所有历史记录"
+        }
+    except Exception as e:
+        print(f"[错误] 清空历史记录失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"清空历史记录失败: {str(e)}")
+
+
+@app.post("/api/history/{job_id}/restore")
+async def restore_history_config(job_id: str):
+    try:
+        load_history()
+        for record in history_records:
+            if record.get("id") == job_id:
+                return {
+                    "success": True,
+                    "config": record.get("config", {}),
+                    "image_job_id": record.get("image_job_id"),
+                    "tiles_job_id": record.get("tiles_job_id"),
+                    "output_path": record.get("output_path"),
+                    "thumbnail_path": record.get("thumbnail_path")
+                }
+        raise HTTPException(status_code=404, detail=f"历史记录 '{job_id}' 不存在")
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[错误] 恢复历史记录失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"恢复历史记录失败: {str(e)}")
+
+
+@app.get("/api/original/{job_id}")
+async def get_original_image(job_id: str):
+    try:
+        if not job_id or job_id.strip() == "" or job_id == "undefined":
+            raise HTTPException(status_code=400, detail="无效的任务ID")
+        
+        image_files = list(UPLOAD_DIR.glob(f"{job_id}.*"))
+        if not image_files:
+            load_history()
+            for record in history_records:
+                if record.get("id") == job_id and record.get("image_path"):
+                    image_path = Path(record["image_path"])
+                    if image_path.exists():
+                        return FileResponse(str(image_path), media_type="image/png")
+            
+            raise HTTPException(status_code=404, detail=f"原始图片不存在 (job_id: {job_id})")
+        
+        return FileResponse(str(image_files[0]), media_type="image/png")
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[错误] 获取原始图片失败: {e}")
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"获取原始图片失败: {str(e)}")
+
+
+import json
