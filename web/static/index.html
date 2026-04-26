@@ -1537,8 +1537,9 @@
 
             <div class="card">
                 <h2>⚙️ 配置参数</h2>
+                
                 <div class="form-group">
-                    <label>选择风格预设</label>
+                    <label>选择风格预设 <span style="font-weight: normal; color: #999;">（选择预设后将自动填充参数）</span></label>
                     <div class="presets-container" id="batchPresetsContainer">
                         <div class="preset-item selected" data-preset="default">
                             <div class="preset-icon">🎨</div>
@@ -1546,6 +1547,53 @@
                             <div class="preset-desc">标准配置</div>
                         </div>
                     </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="batchColorDepth">颜色深度 (COLOR_DEPTH)</label>
+                        <input type="number" id="batchColorDepth" value="32" min="1" max="256">
+                        <small style="color: #999;">值越大，颜色匹配越精确 (32 → 32768种颜色)</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="batchImageScale">图片缩放比例 (IMAGE_SCALE)</label>
+                        <input type="number" id="batchImageScale" value="1.0" min="0.1" max="5" step="0.1">
+                        <small style="color: #999;">源图片的缩放比例 (1 = 原始尺寸)</small>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="batchResizingScales">瓦片缩放比例 (RESIZING_SCALES)</label>
+                        <input type="text" id="batchResizingScales" value="[0.5, 0.4, 0.3, 0.2, 0.1]">
+                        <small style="color: #999;">JSON数组格式，瓦片的多种缩放尺寸</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="batchPoolSize">进程池大小 (POOL_SIZE)</label>
+                        <input type="number" id="batchPoolSize" value="4" min="1" max="32">
+                        <small style="color: #999;">并行处理进程数 (建议设为CPU核心数)</small>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="batchPixelShiftX">像素偏移 X (PIXEL_SHIFT)</label>
+                        <input type="number" id="batchPixelShiftX" value="5" min="1">
+                        <small style="color: #999;">每个瓦片框的X轴偏移像素</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="batchPixelShiftY">像素偏移 Y (PIXEL_SHIFT)</label>
+                        <input type="number" id="batchPixelShiftY" value="5" min="1">
+                        <small style="color: #999;">每个瓦片框的Y轴偏移像素</small>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="batchOverlapTiles">
+                        <label for="batchOverlapTiles">允许瓦片重叠 (OVERLAP_TILES)</label>
+                    </div>
+                    <small style="color: #999; margin-left: 30px;">勾选后瓦片可以重叠，可能产生更丰富的效果</small>
                 </div>
             </div>
 
@@ -1573,6 +1621,35 @@
                         <p><strong>成功:</strong> <span id="batchResultCompleted">-</span> 张</p>
                         <p><strong>失败:</strong> <span id="batchResultFailed">-</span> 张</p>
                     </div>
+                    
+                    <div class="result-actions" style="margin-bottom: 20px;">
+                        <button class="btn" id="batchDownloadZipBtn" style="width: auto;">
+                            📦 导出全部ZIP包
+                        </button>
+                        <button class="btn btn-success" id="batchNewJobBtn" style="width: auto;">
+                            🔄 重新开始
+                        </button>
+                    </div>
+                    
+                    <div class="social-share" id="batchSocialShare" style="margin-bottom: 20px; display: none;">
+                        <span style="color: #666; margin-right: 10px;">分享:</span>
+                        <button class="social-btn weibo" data-batch-platform="weibo">
+                            🔴 微博
+                        </button>
+                        <button class="social-btn qq" data-batch-platform="qq">
+                            🔵 QQ
+                        </button>
+                        <button class="social-btn twitter" data-batch-platform="twitter">
+                            🐦 Twitter
+                        </button>
+                        <button class="social-btn facebook" data-batch-platform="facebook">
+                            👤 Facebook
+                        </button>
+                        <button class="social-btn copy-link" id="batchCopyLinkBtn">
+                            🔗 复制链接
+                        </button>
+                    </div>
+                    
                     <div class="tiles-list" id="batchResultsGrid"></div>
                 </div>
             </div>
@@ -1866,7 +1943,9 @@
             batchTilesJobId: null,
             batchJobId: null,
             currentZoomScale: 1,
-            zoomImageSrc: null
+            zoomImageSrc: null,
+            selectedBatchResult: null,
+            batchResults: []
         };
 
         let currentPollInterval = null;
@@ -2554,6 +2633,102 @@
             if (refreshBatchTilesBtn) {
                 refreshBatchTilesBtn.addEventListener('click', loadBatchTilesList);
             }
+
+            const batchNewJobBtn = document.getElementById('batchNewJobBtn');
+            if (batchNewJobBtn) {
+                batchNewJobBtn.addEventListener('click', () => {
+                    location.reload();
+                });
+            }
+
+            const batchDownloadZipBtn = document.getElementById('batchDownloadZipBtn');
+            if (batchDownloadZipBtn) {
+                batchDownloadZipBtn.addEventListener('click', () => {
+                    if (state.batchResults.length === 0) {
+                        showToast('没有可导出的结果', 'error');
+                        return;
+                    }
+                    if (state.batchResults.length === 1) {
+                        const link = document.createElement('a');
+                        link.href = `${API_BASE}/api/export/zip/${state.batchResults[0].job_id}`;
+                        link.download = `tiler_batch_export_${state.batchResults[0].job_id}.zip`;
+                        link.click();
+                        showToast('开始下载ZIP包...', 'success');
+                    } else {
+                        state.batchResults.forEach((result, index) => {
+                            setTimeout(() => {
+                                const link = document.createElement('a');
+                                link.href = `${API_BASE}/api/export/zip/${result.job_id}`;
+                                link.download = `tiler_export_${result.job_id}.zip`;
+                                link.click();
+                            }, index * 500);
+                        });
+                        showToast(`开始下载 ${state.batchResults.length} 个ZIP包...`, 'success');
+                    }
+                });
+            }
+
+            const batchCopyLinkBtn = document.getElementById('batchCopyLinkBtn');
+            if (batchCopyLinkBtn) {
+                batchCopyLinkBtn.addEventListener('click', () => {
+                    if (state.batchResults.length === 0) {
+                        showToast('没有可分享的结果', 'error');
+                        return;
+                    }
+                    if (state.batchResults.length === 1) {
+                        const imageUrl = `${window.location.origin}${API_BASE}/api/output/${state.batchResults[0].job_id}`;
+                        navigator.clipboard.writeText(imageUrl).then(() => {
+                            showToast('链接已复制到剪贴板！', 'success');
+                        }).catch(() => {
+                            showToast(`请复制此链接: ${imageUrl}`, 'info');
+                        });
+                    } else {
+                        const urls = state.batchResults.map(r => 
+                            `${window.location.origin}${API_BASE}/api/output/${r.job_id}`
+                        ).join('\n');
+                        navigator.clipboard.writeText(urls).then(() => {
+                            showToast(`已复制 ${state.batchResults.length} 个链接到剪贴板！`, 'success');
+                        }).catch(() => {
+                            showToast('复制失败，请手动复制链接', 'error');
+                        });
+                    }
+                });
+            }
+
+            document.querySelectorAll('[data-batch-platform]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.batchResults.length === 0) {
+                        showToast('没有可分享的结果', 'error');
+                        return;
+                    }
+                    const platform = btn.dataset.batchPlatform;
+                    const firstJobId = state.batchResults[0].job_id;
+                    const imageUrl = encodeURIComponent(`${window.location.origin}${API_BASE}/api/output/${firstJobId}`);
+                    const shareUrl = encodeURIComponent(window.location.href);
+                    const title = encodeURIComponent(`我用Tiler批量生成了 ${state.batchResults.length} 张马赛克图片！`);
+                    const description = encodeURIComponent('快来看看这些由Tiler生成的精美马赛克图片吧！');
+
+                    let url = '';
+                    switch (platform) {
+                        case 'weibo':
+                            url = `https://service.weibo.com/share/share.php?url=${shareUrl}&title=${title}&pic=${imageUrl}`;
+                            break;
+                        case 'qq':
+                            url = `https://connect.qq.com/widget/shareqq/index.html?url=${shareUrl}&title=${title}&summary=${description}&pics=${imageUrl}`;
+                            break;
+                        case 'twitter':
+                            url = `https://twitter.com/intent/tweet?text=${title}&url=${shareUrl}`;
+                            break;
+                        case 'facebook':
+                            url = `https://www.facebook.com/sharer/sharer.php?u=${shareUrl}&quote=${title}`;
+                            break;
+                    }
+
+                    if (url) {
+                        window.open(url, '_blank', 'width=600,height=400');
+                    }
+                });
+            });
         });
 
         function setupMainTabs() {
@@ -2633,10 +2808,36 @@
                         batchContainer.querySelectorAll('.preset-item').forEach(i => i.classList.remove('selected'));
                         item.classList.add('selected');
                         const presetId = item.dataset.preset;
-                        state.selectedPreset = presetId;
+                        applyBatchPreset(presetId);
                     });
                 });
             }
+        }
+
+        function applyBatchPreset(presetId) {
+            const preset = state.stylePresets.find(p => p.id === presetId);
+            if (!preset) return;
+
+            state.selectedPreset = presetId;
+            const config = preset.config;
+
+            const colorDepthEl = document.getElementById('batchColorDepth');
+            const imageScaleEl = document.getElementById('batchImageScale');
+            const resizingScalesEl = document.getElementById('batchResizingScales');
+            const pixelShiftXEl = document.getElementById('batchPixelShiftX');
+            const pixelShiftYEl = document.getElementById('batchPixelShiftY');
+            const overlapTilesEl = document.getElementById('batchOverlapTiles');
+            const poolSizeEl = document.getElementById('batchPoolSize');
+
+            if (colorDepthEl) colorDepthEl.value = config.color_depth;
+            if (imageScaleEl) imageScaleEl.value = config.image_scale;
+            if (resizingScalesEl) resizingScalesEl.value = JSON.stringify(config.resizing_scales);
+            if (pixelShiftXEl) pixelShiftXEl.value = config.pixel_shift_x;
+            if (pixelShiftYEl) pixelShiftYEl.value = config.pixel_shift_y;
+            if (overlapTilesEl) overlapTilesEl.checked = config.overlap_tiles;
+            if (poolSizeEl) poolSizeEl.value = config.pool_size;
+
+            showToast(`已应用预设: ${preset.name}`, 'success');
         }
 
         function applyPreset(presetId) {
@@ -2807,6 +3008,22 @@
             formData.append('tiles_job_id', state.batchTilesJobId);
             formData.append('style_preset', state.selectedPreset);
 
+            const colorDepth = document.getElementById('batchColorDepth')?.value;
+            const imageScale = document.getElementById('batchImageScale')?.value;
+            const resizingScales = document.getElementById('batchResizingScales')?.value;
+            const pixelShiftX = document.getElementById('batchPixelShiftX')?.value;
+            const pixelShiftY = document.getElementById('batchPixelShiftY')?.value;
+            const overlapTiles = document.getElementById('batchOverlapTiles')?.checked;
+            const poolSize = document.getElementById('batchPoolSize')?.value;
+
+            if (colorDepth) formData.append('color_depth', colorDepth);
+            if (imageScale) formData.append('image_scale', imageScale);
+            if (resizingScales) formData.append('resizing_scales', resizingScales);
+            if (pixelShiftX) formData.append('pixel_shift_x', pixelShiftX);
+            if (pixelShiftY) formData.append('pixel_shift_y', pixelShiftY);
+            if (overlapTiles !== undefined) formData.append('overlap_tiles', overlapTiles);
+            if (poolSize) formData.append('pool_size', poolSize);
+
             try {
                 const response = await fetch(`${API_BASE}/api/batch/run`, {
                     method: 'POST',
@@ -2864,14 +3081,27 @@
 
         function renderBatchResults(jobs) {
             const grid = document.getElementById('batchResultsGrid');
+            const socialShare = document.getElementById('batchSocialShare');
             if (!grid) return;
 
-            grid.innerHTML = jobs.map(job => `
+            state.batchResults = jobs.filter(j => j.status === 'completed');
+
+            if (socialShare && state.batchResults.length > 0) {
+                socialShare.style.display = 'flex';
+            }
+
+            grid.innerHTML = jobs.map((job, index) => `
                 <div class="tile-item ${job.status === 'completed' ? 'selected' : ''}" 
                      style="${job.status === 'failed' ? 'border-color: #f5576c;' : ''}">
                     ${job.status === 'completed' ? 
-                        `<img class="preview-img" style="max-width: 100%; max-height: 150px;" 
-                              src="${API_BASE}/api/output/${job.job_id}" alt="结果">` :
+                        `<div style="position: relative; cursor: pointer;" 
+                              onclick="openBatchResultDetail('${job.job_id}', '${job.image_job_id}')">
+                            <img class="preview-img" style="max-width: 100%; max-height: 150px;" 
+                                  src="${API_BASE}/api/output/${job.job_id}" alt="结果">
+                            <div style="position: absolute; top: 5px; left: 5px; background: rgba(0,0,0,0.6); color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.8em;">
+                                👆 点击查看详情
+                            </div>
+                         </div>` :
                         `<div style="color: #f5576c; padding: 20px;">❌ 处理失败</div>`
                     }
                     <div class="tile-name">${job.status === 'completed' ? 
@@ -2880,20 +3110,218 @@
                         ${job.status === 'completed' ? '完成' : '失败'}
                     </div>
                     ${job.status === 'completed' ? `
-                        <button class="btn" style="width: 100%; margin-top: 10px; padding: 8px; font-size: 0.9em;"
-                                onclick="downloadBatchResult('${job.job_id}')">
-                            💾 下载
-                        </button>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 10px;">
+                            <button class="btn" style="padding: 6px; font-size: 0.8em;"
+                                    onclick="event.stopPropagation(); downloadBatchResult('${job.job_id}')">
+                                💾 下载
+                            </button>
+                            <button class="btn btn-secondary" style="padding: 6px; font-size: 0.8em;"
+                                    onclick="event.stopPropagation(); openBatchResultDetail('${job.job_id}', '${job.image_job_id}')">
+                                🔍 详情
+                            </button>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px;">
+                            <button class="btn btn-secondary" style="padding: 6px; font-size: 0.8em;"
+                                    onclick="event.stopPropagation(); shareBatchResult('${job.job_id}')">
+                                🔗 分享
+                            </button>
+                            <button class="btn btn-secondary" style="padding: 6px; font-size: 0.8em;"
+                                    onclick="event.stopPropagation(); exportBatchResultZip('${job.job_id}')">
+                                📦 导出
+                            </button>
+                        </div>
                     ` : ''}
                 </div>
             `).join('');
         }
 
-        function downloadBatchResult(jobId) {
+        function openBatchResultDetail(jobId, imageJobId) {
+            state.selectedBatchResult = { jobId, imageJobId };
+            openBatchDetailModal(jobId, imageJobId);
+        }
+
+        function openBatchDetailModal(jobId, imageJobId) {
+            const existingModal = document.getElementById('batchDetailModal');
+            if (existingModal) {
+                existingModal.remove();
+            }
+
+            const modal = document.createElement('div');
+            modal.id = 'batchDetailModal';
+            modal.className = 'modal-overlay';
+            modal.style.display = 'flex';
+            modal.innerHTML = `
+                <div class="modal" style="max-width: 900px; width: 95%;">
+                    <div class="modal-header">
+                        <h2>📷 结果详情</h2>
+                        <button class="modal-close" onclick="closeBatchDetailModal()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="result-tabs">
+                            <div class="result-tab active" data-brtab="single">单图查看</div>
+                            <div class="result-tab" data-brtab="compare">对比查看</div>
+                        </div>
+                        
+                        <div class="result-tab-content active" id="brtab-single">
+                            <div style="text-align: center;">
+                                <h4 style="margin-bottom: 15px;">🎨 马赛克图</h4>
+                                <img class="preview-img-enhanced" 
+                                     src="${API_BASE}/api/output/${jobId}?t=${Date.now()}" 
+                                     alt="马赛克图" 
+                                     style="max-width: 100%; cursor: pointer;"
+                                     onclick="openBatchZoomModal('${jobId}', 'output')">
+                                <p style="text-align: center; color: #999; font-size: 0.9em; margin-top: 10px;">👆 点击图片可放大查看</p>
+                            </div>
+                        </div>
+                        
+                        <div class="result-tab-content" id="brtab-compare">
+                            <div class="preview-container-enhanced">
+                                <div class="preview-panel">
+                                    <h4>📷 原图</h4>
+                                    <img class="preview-img-enhanced" 
+                                         src="${API_BASE}/api/original/${imageJobId}?t=${Date.now()}" 
+                                         alt="原图"
+                                         style="cursor: pointer;"
+                                         onclick="openBatchZoomModal('${imageJobId}', 'original')">
+                                    <p style="text-align: center; color: #999; font-size: 0.9em; margin-top: 10px;">👆 点击可放大</p>
+                                </div>
+                                <div class="preview-panel">
+                                    <h4>🎨 马赛克图</h4>
+                                    <img class="preview-img-enhanced" 
+                                         src="${API_BASE}/api/output/${jobId}?t=${Date.now()}" 
+                                         alt="马赛克图"
+                                         style="cursor: pointer;"
+                                         onclick="openBatchZoomModal('${jobId}', 'output')">
+                                    <p style="text-align: center; color: #999; font-size: 0.9em; margin-top: 10px;">👆 点击可放大</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="result-actions" style="margin-top: 20px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                            <button class="btn" onclick="downloadBatchResult('${jobId}')">
+                                💾 下载图片
+                            </button>
+                            <button class="btn" onclick="exportBatchResultZip('${jobId}')">
+                                📦 导出ZIP包
+                            </button>
+                            <button class="btn btn-secondary" onclick="shareBatchResult('${jobId}')">
+                                🔗 分享
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.body.appendChild(modal);
+
+            modal.querySelectorAll('.result-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    modal.querySelectorAll('.result-tab').forEach(t => t.classList.remove('active'));
+                    modal.querySelectorAll('.result-tab-content').forEach(c => c.classList.remove('active'));
+                    tab.classList.add('active');
+                    const tabId = tab.dataset.brtab;
+                    document.getElementById(`brtab-${tabId}`).classList.add('active');
+                });
+            });
+
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeBatchDetailModal();
+                }
+            });
+        }
+
+        function closeBatchDetailModal() {
+            const modal = document.getElementById('batchDetailModal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        function openBatchZoomModal(jobId, type) {
+            let src = '';
+            if (type === 'output') {
+                src = `${API_BASE}/api/output/${jobId}?t=${Date.now()}`;
+            } else if (type === 'original') {
+                src = `${API_BASE}/api/original/${jobId}?t=${Date.now()}`;
+            }
+
+            if (!src) {
+                showToast('没有可放大的图片', 'error');
+                return;
+            }
+
+            state.zoomImageSrc = src;
+            state.currentZoomScale = 1;
+            
+            const zoomImg = document.getElementById('zoomImg');
+            const modal = document.getElementById('zoomModal');
+            
+            if (zoomImg && modal) {
+                zoomImg.src = src;
+                zoomImg.style.transform = `scale(${state.currentZoomScale})`;
+                modal.classList.add('show');
+            }
+        }
+
+        function shareBatchResult(jobId) {
+            const imageUrl = encodeURIComponent(`${window.location.origin}${API_BASE}/api/output/${jobId}`);
+            const shareUrl = encodeURIComponent(window.location.href);
+            const title = encodeURIComponent('我用Tiler生成了一张马赛克图片！');
+            const description = encodeURIComponent('快来看看这张由Tiler生成的精美马赛克图片吧！');
+
+            const options = [
+                { label: '微博', icon: '🔴', platform: 'weibo' },
+                { label: 'QQ', icon: '🔵', platform: 'qq' },
+                { label: 'Twitter', icon: '🐦', platform: 'twitter' },
+                { label: 'Facebook', icon: '👤', platform: 'facebook' },
+                { label: '复制链接', icon: '🔗', platform: 'copy' }
+            ];
+
+            let selectedPlatform = null;
+            let url = '';
+
+            switch (selectedPlatform) {
+                case 'weibo':
+                    url = `https://service.weibo.com/share/share.php?url=${shareUrl}&title=${title}&pic=${imageUrl}`;
+                    break;
+                case 'qq':
+                    url = `https://connect.qq.com/widget/shareqq/index.html?url=${shareUrl}&title=${title}&summary=${description}&pics=${imageUrl}`;
+                    break;
+                case 'twitter':
+                    url = `https://twitter.com/intent/tweet?text=${title}&url=${shareUrl}`;
+                    break;
+                case 'facebook':
+                    url = `https://www.facebook.com/sharer/sharer.php?u=${shareUrl}&quote=${title}`;
+                    break;
+                case 'copy':
+                    const fullUrl = `${window.location.origin}${API_BASE}/api/output/${jobId}`;
+                    navigator.clipboard.writeText(fullUrl).then(() => {
+                        showToast('链接已复制到剪贴板！', 'success');
+                    }).catch(() => {
+                        showToast('复制失败，请手动复制链接', 'error');
+                    });
+                    return;
+            }
+
+            if (url) {
+                window.open(url, '_blank', 'width=600,height=400');
+            } else {
+                const fullUrl = `${window.location.origin}${API_BASE}/api/output/${jobId}`;
+                navigator.clipboard.writeText(fullUrl).then(() => {
+                    showToast('链接已复制到剪贴板！', 'success');
+                }).catch(() => {
+                    showToast(`请复制此链接: ${fullUrl}`, 'info');
+                });
+            }
+        }
+
+        function exportBatchResultZip(jobId) {
             const link = document.createElement('a');
-            link.href = `${API_BASE}/api/output/${jobId}`;
-            link.download = `tiler_batch_${jobId}.png`;
+            link.href = `${API_BASE}/api/export/zip/${jobId}`;
+            link.download = `tiler_export_${jobId}.zip`;
             link.click();
+            showToast('正在导出ZIP包...', 'info');
         }
 
         async function pollBatchStatus(jobId, onUpdate, onComplete, onError) {

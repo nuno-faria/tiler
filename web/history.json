@@ -1,58 +1,7 @@
 [
   {
-    "id": "1bdb6f5c-97a1-488c-a8fe-8e13ce41728c",
-    "image_job_id": "d5c9350d-b3a3-4452-aa41-ae3e63c5a816",
-    "tiles_job_id": "circles",
-    "tiles_count": 6272,
-    "config": {
-      "color_depth": 32,
-      "image_scale": 0.2,
-      "resizing_scales": [
-        0.5,
-        0.4,
-        0.3,
-        0.2,
-        0.1
-      ],
-      "pixel_shift_x": 5,
-      "pixel_shift_y": 5,
-      "overlap_tiles": false,
-      "pool_size": 4
-    },
-    "output_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\1bdb6f5c-97a1-488c-a8fe-8e13ce41728c.png",
-    "image_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\uploads\\d5c9350d-b3a3-4452-aa41-ae3e63c5a816.png",
-    "tiles_folder": "C:\\Users\\86178\\Desktop\\tiler\\tiles\\circles",
-    "created_at": "2026-04-26T18:45:53.149868",
-    "thumbnail_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\thumb_1bdb6f5c-97a1-488c-a8fe-8e13ce41728c.png"
-  },
-  {
-    "id": "cccefbcd-cadb-4dcf-b4ca-a4f84eb29ce4",
-    "image_job_id": "d5c9350d-b3a3-4452-aa41-ae3e63c5a816",
-    "tiles_job_id": "circles",
-    "tiles_count": 15463,
-    "config": {
-      "color_depth": 64,
-      "image_scale": 0.2,
-      "resizing_scales": [
-        1.0,
-        0.8,
-        0.6,
-        0.4
-      ],
-      "pixel_shift_x": 3,
-      "pixel_shift_y": 3,
-      "overlap_tiles": true,
-      "pool_size": 4
-    },
-    "output_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\cccefbcd-cadb-4dcf-b4ca-a4f84eb29ce4.png",
-    "image_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\uploads\\d5c9350d-b3a3-4452-aa41-ae3e63c5a816.png",
-    "tiles_folder": "C:\\Users\\86178\\Desktop\\tiler\\tiles\\circles",
-    "created_at": "2026-04-26T18:43:24.700242",
-    "thumbnail_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\thumb_cccefbcd-cadb-4dcf-b4ca-a4f84eb29ce4.png"
-  },
-  {
-    "id": "fdac39b6-bd6b-4417-8a9e-468a6878c739",
-    "image_job_id": "eeb3134b-8677-4c83-a410-a57ff635cf10",
+    "id": "0805cbbc-304b-4e48-9f13-207773136233",
+    "image_job_id": "9bcb26f5-502a-48a0-bcb9-2579fe3a5394",
     "tiles_job_id": null,
     "tiles_count": 1296,
     "config": {
@@ -64,18 +13,18 @@
       ],
       "pixel_shift_x": 20,
       "pixel_shift_y": 20,
-      "overlap_tiles": false,
+      "overlap_tiles": true,
       "pool_size": 4
     },
-    "output_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\fdac39b6-bd6b-4417-8a9e-468a6878c739.png",
-    "image_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\uploads\\eeb3134b-8677-4c83-a410-a57ff635cf10.png",
+    "output_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\0805cbbc-304b-4e48-9f13-207773136233.png",
+    "image_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\uploads\\9bcb26f5-502a-48a0-bcb9-2579fe3a5394.png",
     "tiles_folder": "C:\\Users\\86178\\Desktop\\tiler\\tiles\\circles",
-    "created_at": "2026-04-26T18:36:01.875439",
-    "thumbnail_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\thumb_fdac39b6-bd6b-4417-8a9e-468a6878c739.png"
+    "created_at": "2026-04-26T19:02:54.603662",
+    "thumbnail_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\thumb_0805cbbc-304b-4e48-9f13-207773136233.png"
   },
   {
-    "id": "51189a79-4aaf-4f9e-9177-c5559e068f3e",
-    "image_job_id": "d9091a29-e671-43f8-9882-a96ea0f651cb",
+    "id": "1c9dc0ab-26e1-483d-bb82-a90855663d05",
+    "image_job_id": "2744823c-4e64-453e-9352-c5cbd9308dca",
     "tiles_job_id": null,
     "tiles_count": 1560,
     "config": {
@@ -87,13 +36,13 @@
       ],
       "pixel_shift_x": 20,
       "pixel_shift_y": 20,
-      "overlap_tiles": false,
+      "overlap_tiles": true,
       "pool_size": 4
     },
-    "output_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\51189a79-4aaf-4f9e-9177-c5559e068f3e.png",
-    "image_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\uploads\\d9091a29-e671-43f8-9882-a96ea0f651cb.jpg",
+    "output_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\1c9dc0ab-26e1-483d-bb82-a90855663d05.png",
+    "image_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\uploads\\2744823c-4e64-453e-9352-c5cbd9308dca.jpg",
     "tiles_folder": "C:\\Users\\86178\\Desktop\\tiler\\tiles\\circles",
-    "created_at": "2026-04-26T18:35:41.906804",
-    "thumbnail_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\thumb_51189a79-4aaf-4f9e-9177-c5559e068f3e.png"
+    "created_at": "2026-04-26T19:02:33.946204",
+    "thumbnail_path": "C:\\Users\\86178\\Desktop\\tiler\\web\\outputs\\thumb_1c9dc0ab-26e1-483d-bb82-a90855663d05.png"
   }
 ]
