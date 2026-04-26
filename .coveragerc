@@ -1,0 +1,28 @@
+[run]
+source = .
+omit = 
+    tests/*
+    */__pycache__/*
+    .pytest_cache/*
+    htmlcov/*
+    web/static/*
+    web/outputs/*
+    web/tiles/*
+    web/uploads/*
+    conf.py
+    gen_tiles.py
+
+[report]
+exclude_lines = 
+    pragma: no cover
+    def __repr__
+    raise AssertionError
+    raise NotImplementedError
+    if __name__ == .__main__.:
+    if __name__ == '__main__':
+show_missing = True
+skip_covered = False
+
+[html]
+directory = htmlcov
+title = Tiler Test Coverage Report
