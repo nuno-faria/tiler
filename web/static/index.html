@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiler - 图像马赛克工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .card h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f8f9ff;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8ebff;
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .upload-text small {
+            color: #999;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .preview-container {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .preview-container.show {
+            display: block;
+        }
+
+        .preview-img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group input[type="number"],
+        .form-group input[type="text"],
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            width: 100%;
+            font-weight: 600;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .progress-container {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .progress-container.show {
+            display: block;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 25px;
+            background: #e0e0e0;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .progress-text {
+            margin-top: 10px;
+            text-align: center;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .result-container {
+            margin-top: 20px;
+            display: none;
+        }
+
+        .result-container.show {
+            display: block;
+        }
+
+        .result-img {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+
+        .result-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 15px;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            cursor: pointer;
+            color: #666;
+            font-weight: 500;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .tab:hover {
+            color: #667eea;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .tiles-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .tile-item {
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .tile-item:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .tile-item.selected {
+            border-color: #667eea;
+            background: #e8ebff;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+
+        .tile-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .tile-type {
+            font-size: 0.85em;
+            color: #666;
+            padding: 3px 10px;
+            border-radius: 12px;
+            display: inline-block;
+        }
+
+        .tile-type.builtin {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .tile-type.uploaded {
+            background: #f3e5f5;
+            color: #7b1fa2;
+        }
+
+        .tile-type.generated {
+            background: #e8f5e9;
+            color: #388e3c;
+        }
+
+        .tile-count {
+            font-size: 0.85em;
+            color: #999;
+            margin-top: 5px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .status-running {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-completed {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-failed {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .info-box {
+            background: #e7f3ff;
+            border-left: 4px solid #2196f3;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            color: #1565c0;
+        }
+
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .step-indicator::before {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #e0e0e0;
+            z-index: 0;
+        }
+
+        .step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .step-number {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            color: #666;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            margin-bottom: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .step.active .step-number {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .step.completed .step-number {
+            background: #38ef7d;
+            color: white;
+        }
+
+        .step-label {
+            font-size: 0.85em;
+            color: #666;
+            text-align: center;
+        }
+
+        .step.active .step-label,
+        .step.completed .step-label {
+            color: #333;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .tiles-list {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .step-label {
+                font-size: 0.75em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Tiler - 图像马赛克工具</h1>
+
+        <div class="step-indicator">
+            <div class="step active" id="step1">
+                <div class="step-number">1</div>
+                <div class="step-label">上传图片</div>
+            </div>
+            <div class="step" id="step2">
+                <div class="step-number">2</div>
+                <div class="step-label">选择/生成瓦片</div>
+            </div>
+            <div class="step" id="step3">
+                <div class="step-number">3</div>
+                <div class="step-label">配置参数</div>
+            </div>
+            <div class="step" id="step4">
+                <div class="step-number">4</div>
+                <div class="step-label">运行处理</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📷 步骤 1: 上传源图片</h2>
+            <div class="upload-area" id="imageUploadArea">
+                <div class="upload-icon">🖼️</div>
+                <div class="upload-text">
+                    点击或拖拽图片到此处上传<br>
+                    <small>支持 PNG, JPG, JPEG 格式</small>
+                </div>
+            </div>
+            <input type="file" id="imageInput" accept="image/png,image/jpg,image/jpeg">
+            
+            <div class="preview-container" id="imagePreview">
+                <img class="preview-img" id="previewImg" src="" alt="预览">
+                <p style="margin-top: 10px; color: #666;">文件名: <span id="imageFilename"></span></p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🧩 步骤 2: 选择或生成瓦片</h2>
+            
+            <div class="tabs">
+                <div class="tab active" data-tab="select">选择现有瓦片</div>
+                <div class="tab" data-tab="generate">生成新瓦片</div>
+                <div class="tab" data-tab="upload">上传自定义瓦片</div>
+            </div>
+
+            <div class="tab-content active" id="tab-select">
+                <div class="info-box">
+                    💡 选择一个内置的瓦片集合，或使用您自己上传/生成的瓦片。
+                </div>
+                <button class="btn btn-secondary" id="refreshTilesBtn" style="width: auto; margin-bottom: 15px;">
+                    🔄 刷新瓦片列表
+                </button>
+                <div class="tiles-list" id="tilesList">
+                    <p style="grid-column: 1/-1; text-align: center; color: #999;">加载中...</p>
+                </div>
+            </div>
+
+            <div class="tab-content" id="tab-generate">
+                <div class="info-box">
+                    💡 上传一张基础图片，程序将自动生成不同颜色和旋转角度的瓦片。
+                    推荐基础图片使用 RGB (240, 240, 240) 颜色。
+                </div>
+                <div class="upload-area" id="tileGenUploadArea">
+                    <div class="upload-icon">🎨</div>
+                    <div class="upload-text">
+                        点击或拖拽基础瓦片图片到此处<br>
+                        <small>支持 PNG, JPG, JPEG 格式</small>
+                    </div>
+                </div>
+                <input type="file" id="tileGenInput" accept="image/png,image/jpg,image/jpeg">
+                
+                <div class="preview-container" id="tileGenPreview">
+                    <img class="preview-img" id="tileGenPreviewImg" src="" alt="预览">
+                </div>
+
+                <div class="form-row" style="margin-top: 20px;">
+                    <div class="form-group">
+                        <label for="genDepth">颜色深度 (DEPTH)</label>
+                        <input type="number" id="genDepth" value="4" min="1" max="10">
+                        <small style="color: #999;">颜色通道细分数量 (DEPTH=4 → 64种颜色)</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="genRotations">旋转角度 (ROTATIONS)</label>
+                        <input type="text" id="genRotations" value="[0]">
+                        <small style="color: #999;">JSON数组格式，如 [0, 90, 180]</small>
+                    </div>
+                </div>
+
+                <button class="btn btn-secondary" id="generateTilesBtn" disabled>
+                    🚀 生成瓦片
+                </button>
+
+                <div class="progress-container" id="genProgressContainer">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="genProgressFill" style="width: 0%">0%</div>
+                    </div>
+                    <p class="progress-text" id="genProgressText">准备中...</p>
+                </div>
+            </div>
+
+            <div class="tab-content" id="tab-upload">
+                <div class="info-box">
+                    💡 上传多个瓦片图片文件。所有上传的图片将作为瓦片集合使用。
+                </div>
+                <div class="upload-area" id="tilesUploadArea">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">
+                        点击或拖拽瓦片图片到此处上传<br>
+                        <small>支持多张 PNG, JPG, JPEG 图片</small>
+                    </div>
+                </div>
+                <input type="file" id="tilesInput" accept="image/png,image/jpg,image/jpeg" multiple>
+                
+                <div class="preview-container" id="tilesPreview">
+                    <p style="color: #666;">已上传文件: <span id="tilesCount">0</span> 个</p>
+                    <div id="tilesFileList" style="margin-top: 10px; color: #999; font-size: 0.9em;"></div>
+                </div>
+
+                <button class="btn btn-secondary" id="uploadTilesBtn" disabled style="margin-top: 20px;">
+                    📤 确认上传瓦片
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>⚙️ 步骤 3: 配置参数</h2>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="colorDepth">颜色深度 (COLOR_DEPTH)</label>
+                    <input type="number" id="colorDepth" value="32" min="1" max="256">
+                    <small style="color: #999;">值越大，颜色匹配越精确 (32 → 32768种颜色)</small>
+                </div>
+                <div class="form-group">
+                    <label for="imageScale">图片缩放比例 (IMAGE_SCALE)</label>
+                    <input type="number" id="imageScale" value="1.0" min="0.1" max="5" step="0.1">
+                    <small style="color: #999;">源图片的缩放比例 (1 = 原始尺寸)</small>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="resizingScales">瓦片缩放比例 (RESIZING_SCALES)</label>
+                    <input type="text" id="resizingScales" value="[0.5, 0.4, 0.3, 0.2, 0.1]">
+                    <small style="color: #999;">JSON数组格式，瓦片的多种缩放尺寸</small>
+                </div>
+                <div class="form-group">
+                    <label for="poolSize">进程池大小 (POOL_SIZE)</label>
+                    <input type="number" id="poolSize" value="4" min="1" max="32">
+                    <small style="color: #999;">并行处理进程数 (建议设为CPU核心数)</small>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="pixelShiftX">像素偏移 X (PIXEL_SHIFT)</label>
+                    <input type="number" id="pixelShiftX" value="5" min="1">
+                    <small style="color: #999;">每个瓦片框的X轴偏移像素</small>
+                </div>
+                <div class="form-group">
+                    <label for="pixelShiftY">像素偏移 Y (PIXEL_SHIFT)</label>
+                    <input type="number" id="pixelShiftY" value="5" min="1">
+                    <small style="color: #999;">每个瓦片框的Y轴偏移像素</small>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="overlapTiles">
+                    <label for="overlapTiles">允许瓦片重叠 (OVERLAP_TILES)</label>
+                </div>
+                <small style="color: #999; margin-left: 30px;">勾选后瓦片可以重叠，可能产生更丰富的效果</small>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🚀 步骤 4: 运行处理</h2>
+            
+            <div class="info-box" id="runStatusInfo">
+                ⚠️ 请先完成步骤 1 和步骤 2
+            </div>
+
+            <button class="btn btn-success" id="runTilerBtn" disabled>
+                🎨 开始生成马赛克图片
+            </button>
+
+            <div class="progress-container" id="runProgressContainer">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="runProgressFill" style="width: 0%">0%</div>
+                </div>
+                <p class="progress-text" id="runProgressText">准备中...</p>
+            </div>
+
+            <div class="result-container" id="resultContainer">
+                <h3 style="margin-bottom: 15px; color: #333;">✨ 处理完成！</h3>
+                <img class="result-img" id="resultImg" src="" alt="结果">
+                <div class="result-actions">
+                    <button class="btn" id="downloadBtn" style="width: auto;">
+                        💾 下载图片
+                    </button>
+                    <button class="btn btn-secondary" id="newJobBtn" style="width: auto;">
+                        🔄 重新开始
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '';
+
+        let state = {
+            imageJobId: null,
+            tilesJobId: null,
+            tileGenImageJobId: null,
+            uploadedTilesFiles: [],
+            selectedTile: null
+        };
+
+        function updateSteps() {
+            const steps = ['step1', 'step2', 'step3', 'step4'];
+            let currentStep = 1;
+
+            if (state.imageJobId) currentStep = 2;
+            if (state.tilesJobId) currentStep = 3;
+
+            steps.forEach((step, index) => {
+                const el = document.getElementById(step);
+                el.classList.remove('active', 'completed');
+                if (index + 1 < currentStep) {
+                    el.classList.add('completed');
+                } else if (index + 1 === currentStep) {
+                    el.classList.add('active');
+                }
+            });
+
+            const canRun = state.imageJobId && state.tilesJobId;
+            const runBtn = document.getElementById('runTilerBtn');
+            const statusInfo = document.getElementById('runStatusInfo');
+
+            if (canRun) {
+                runBtn.disabled = false;
+                statusInfo.innerHTML = '✅ 所有准备工作已完成，可以开始处理！';
+                statusInfo.style.background = '#d4edda';
+                statusInfo.style.borderLeftColor = '#28a745';
+                statusInfo.style.color = '#155724';
+            } else {
+                runBtn.disabled = true;
+                let missing = [];
+                if (!state.imageJobId) missing.push('源图片');
+                if (!state.tilesJobId) missing.push('瓦片');
+                statusInfo.innerHTML = `⚠️ 请先上传: ${missing.join(' 和 ')}`;
+                statusInfo.style.background = '#fff3cd';
+                statusInfo.style.borderLeftColor = '#ffc107';
+                statusInfo.style.color = '#856404';
+            }
+        }
+
+        function setupDragDrop(uploadArea, inputId, onFilesSelected) {
+            const input = document.getElementById(inputId);
+
+            uploadArea.addEventListener('click', () => input.click());
+
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                if (e.dataTransfer.files.length > 0) {
+                    onFilesSelected(e.dataTransfer.files);
+                }
+            });
+
+            input.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    onFilesSelected(e.target.files);
+                }
+            });
+        }
+
+        async function uploadImage(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const response = await fetch(`${API_BASE}/api/upload/image`, {
+                method: 'POST',
+                body: formData
+            });
+
+            return response.json();
+        }
+
+        async function uploadTilesFiles(files) {
+            const formData = new FormData();
+            for (let file of files) {
+                formData.append('files', file);
+            }
+
+            const response = await fetch(`${API_BASE}/api/upload/tiles`, {
+                method: 'POST',
+                body: formData
+            });
+
+            return response.json();
+        }
+
+        async function loadTilesList() {
+            const tilesList = document.getElementById('tilesList');
+            tilesList.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #999;">加载中...</p>';
+
+            try {
+                const response = await fetch(`${API_BASE}/api/tiles/list`);
+                const data = await response.json();
+
+                if (data.tiles.length === 0) {
+                    tilesList.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #999;">暂无可用瓦片，请上传或生成瓦片</p>';
+                    return;
+                }
+
+                tilesList.innerHTML = data.tiles.map(tile => `
+                    <div class="tile-item ${state.selectedTile === tile.name ? 'selected' : ''}" 
+                         data-name="${tile.name}" data-path="${tile.path}">
+                        <div class="tile-name">${tile.name}</div>
+                        <span class="tile-type ${tile.type}">${tile.type === 'builtin' ? '内置' : tile.type === 'generated' ? '已生成' : '已上传'}</span>
+                        <div class="tile-count">${tile.tile_count} 个瓦片</div>
+                    </div>
+                `).join('');
+
+                document.querySelectorAll('.tile-item').forEach(item => {
+                    item.addEventListener('click', () => {
+                        document.querySelectorAll('.tile-item').forEach(i => i.classList.remove('selected'));
+                        item.classList.add('selected');
+                        state.selectedTile = item.dataset.name;
+                        state.tilesJobId = item.dataset.name;
+                        updateSteps();
+                    });
+                });
+            } catch (error) {
+                tilesList.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: #f5576c;">加载失败: ${error.message}</p>`;
+            }
+        }
+
+        async function generateTiles() {
+            const jobId = state.tileGenImageJobId;
+            if (!jobId) return;
+
+            const depth = parseInt(document.getElementById('genDepth').value);
+            const rotations = document.getElementById('genRotations').value;
+
+            const formData = new FormData();
+            formData.append('image_job_id', jobId);
+            formData.append('depth', depth);
+            formData.append('rotations', rotations);
+
+            const response = await fetch(`${API_BASE}/api/gen-tiles`, {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            const genJobId = data.job_id;
+
+            const progressContainer = document.getElementById('genProgressContainer');
+            const progressFill = document.getElementById('genProgressFill');
+            const progressText = document.getElementById('genProgressText');
+
+            progressContainer.classList.add('show');
+            document.getElementById('generateTilesBtn').disabled = true;
+
+            const pollInterval = setInterval(async () => {
+                try {
+                    const statusResponse = await fetch(`${API_BASE}/api/status/${genJobId}`);
+                    const statusData = await statusResponse.json();
+
+                    progressFill.style.width = `${statusData.progress}%`;
+                    progressFill.textContent = `${statusData.progress}%`;
+                    progressText.textContent = statusData.message;
+
+                    if (statusData.status === 'completed') {
+                        clearInterval(pollInterval);
+                        progressText.innerHTML = `<span class="status-badge status-completed">✅ 完成!</span> ${statusData.message}`;
+                        state.tilesJobId = genJobId;
+                        updateSteps();
+                        setTimeout(() => {
+                            document.querySelector('[data-tab="select"]').click();
+                            loadTilesList();
+                        }, 1000);
+                    } else if (statusData.status === 'failed') {
+                        clearInterval(pollInterval);
+                        progressText.innerHTML = `<span class="status-badge status-failed">❌ 失败</span> ${statusData.message}`;
+                        document.getElementById('generateTilesBtn').disabled = false;
+                    }
+                } catch (error) {
+                    clearInterval(pollInterval);
+                    progressText.innerHTML = `<span class="status-badge status-failed">❌ 错误</span> ${error.message}`;
+                }
+            }, 1000);
+        }
+
+        async function runTiler() {
+            const formData = new FormData();
+            formData.append('image_job_id', state.imageJobId);
+            formData.append('tiles_job_id', state.tilesJobId);
+            formData.append('color_depth', document.getElementById('colorDepth').value);
+            formData.append('image_scale', document.getElementById('imageScale').value);
+            formData.append('resizing_scales', document.getElementById('resizingScales').value);
+            formData.append('pixel_shift_x', document.getElementById('pixelShiftX').value);
+            formData.append('pixel_shift_y', document.getElementById('pixelShiftY').value);
+            formData.append('overlap_tiles', document.getElementById('overlapTiles').checked);
+            formData.append('pool_size', document.getElementById('poolSize').value);
+
+            const response = await fetch(`${API_BASE}/api/tiler/run`, {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json();
+            const jobId = data.job_id;
+
+            const progressContainer = document.getElementById('runProgressContainer');
+            const progressFill = document.getElementById('runProgressFill');
+            const progressText = document.getElementById('runProgressText');
+            const resultContainer = document.getElementById('resultContainer');
+            const runBtn = document.getElementById('runTilerBtn');
+
+            progressContainer.classList.add('show');
+            resultContainer.classList.remove('show');
+            runBtn.disabled = true;
+
+            const pollInterval = setInterval(async () => {
+                try {
+                    const statusResponse = await fetch(`${API_BASE}/api/status/${jobId}`);
+                    const statusData = await statusResponse.json();
+
+                    progressFill.style.width = `${statusData.progress}%`;
+                    progressFill.textContent = `${statusData.progress}%`;
+                    progressText.textContent = statusData.message;
+
+                    if (statusData.status === 'completed') {
+                        clearInterval(pollInterval);
+                        progressText.innerHTML = `<span class="status-badge status-completed">✅ 完成!</span> ${statusData.message}`;
+                        
+                        const resultImg = document.getElementById('resultImg');
+                        resultImg.src = `${API_BASE}/api/output/${jobId}?t=${Date.now()}`;
+                        resultContainer.classList.add('show');
+                        runBtn.disabled = false;
+                    } else if (statusData.status === 'failed') {
+                        clearInterval(pollInterval);
+                        progressText.innerHTML = `<span class="status-badge status-failed">❌ 失败</span> ${statusData.message}`;
+                        runBtn.disabled = false;
+                    }
+                } catch (error) {
+                    clearInterval(pollInterval);
+                    progressText.innerHTML = `<span class="status-badge status-failed">❌ 错误</span> ${error.message}`;
+                    runBtn.disabled = false;
+                }
+            }, 2000);
+        }
+
+        function setupTabs() {
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+                    tab.classList.add('active');
+                    const tabId = tab.dataset.tab;
+                    document.getElementById(`tab-${tabId}`).classList.add('active');
+
+                    if (tabId === 'select') {
+                        loadTilesList();
+                    }
+                });
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setupTabs();
+            loadTilesList();
+            updateSteps();
+
+            setupDragDrop(
+                document.getElementById('imageUploadArea'),
+                'imageInput',
+                async (files) => {
+                    const file = files[0];
+                    if (!file.type.startsWith('image/')) return;
+
+                    const result = await uploadImage(file);
+                    state.imageJobId = result.job_id;
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        document.getElementById('previewImg').src = e.target.result;
+                        document.getElementById('imageFilename').textContent = file.name;
+                        document.getElementById('imagePreview').classList.add('show');
+                    };
+                    reader.readAsDataURL(file);
+
+                    updateSteps();
+                }
+            );
+
+            setupDragDrop(
+                document.getElementById('tileGenUploadArea'),
+                'tileGenInput',
+                async (files) => {
+                    const file = files[0];
+                    if (!file.type.startsWith('image/')) return;
+
+                    const result = await uploadImage(file);
+                    state.tileGenImageJobId = result.job_id;
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        document.getElementById('tileGenPreviewImg').src = e.target.result;
+                        document.getElementById('tileGenPreview').classList.add('show');
+                        document.getElementById('generateTilesBtn').disabled = false;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            );
+
+            setupDragDrop(
+                document.getElementById('tilesUploadArea'),
+                'tilesInput',
+                (files) => {
+                    state.uploadedTilesFiles = Array.from(files);
+                    
+                    document.getElementById('tilesCount').textContent = files.length;
+                    document.getElementById('tilesFileList').innerHTML = 
+                        state.uploadedTilesFiles.map(f => `<div>• ${f.name}</div>`).join('');
+                    document.getElementById('tilesPreview').classList.add('show');
+                    document.getElementById('uploadTilesBtn').disabled = false;
+                }
+            );
+
+            document.getElementById('generateTilesBtn').addEventListener('click', generateTiles);
+
+            document.getElementById('uploadTilesBtn').addEventListener('click', async () => {
+                if (state.uploadedTilesFiles.length === 0) return;
+
+                const result = await uploadTilesFiles(state.uploadedTilesFiles);
+                state.tilesJobId = result.job_id;
+                
+                document.getElementById('uploadTilesBtn').innerHTML = '✅ 上传成功';
+                document.getElementById('uploadTilesBtn').disabled = true;
+
+                updateSteps();
+                setTimeout(() => {
+                    document.querySelector('[data-tab="select"]').click();
+                    loadTilesList();
+                }, 1000);
+            });
+
+            document.getElementById('refreshTilesBtn').addEventListener('click', loadTilesList);
+
+            document.getElementById('runTilerBtn').addEventListener('click', runTiler);
+
+            document.getElementById('downloadBtn').addEventListener('click', () => {
+                const resultImg = document.getElementById('resultImg');
+                const link = document.createElement('a');
+                link.href = resultImg.src;
+                link.download = 'tiler_output.png';
+                link.click();
+            });
+
+            document.getElementById('newJobBtn').addEventListener('click', () => {
+                location.reload();
+            });
+        });
+    </script>
+</body>
+</html>
